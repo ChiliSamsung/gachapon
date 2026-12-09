@@ -88,13 +88,47 @@
     $("daily").disabled = claimed;
     $("daily").textContent = claimed ? "Daily claimed — come back tomorrow" : "Claim daily +" + B.dailyBonus + " ✦";
     renderCollection();
+    const featured = B.items.find((i) => i.featured);
+    if (featured && bannerShown !== null && bannerShown !== !!state.owned[featured.name]) renderBannerArt();
   }
 
+  let bannerShown = null; // whether the rate-up card currently shows the unlocked portrait
   function renderBannerArt() {
     const featured = B.items.find((i) => i.featured) || B.items.find((i) => i.rarity === 5) || B.items[0];
     const art = $("banner-art");
     art.innerHTML = "";
-    art.appendChild(cardEl(featured));
+    const unlocked = !!state.owned[featured.name];
+    bannerShown = unlocked;
+    if (unlocked) {
+      // once she's been pulled, the mystery is over: her full portrait and name
+      art.appendChild(cardEl(featured));
+    } else {
+      // The rate-up card keeps the featured character a mystery: a glowing silhouette
+      // half-hidden behind drifting black clouds, and "???" for the name.
+      // Only this card is obscured; the pull reveal shows the real art.
+      const card = cardEl({ ...featured, name: "???" });
+      card.classList.add("mystery");
+      card.querySelector("img")?.setAttribute("alt", "Mystery featured character");
+      const smoke = document.createElement("div");
+      smoke.className = "smoke";
+      // cloud centres (in % of the card) spread over where the figure sits, jittered each visit
+      const anchors = [[60, 22], [50, 40], [34, 54], [58, 60], [44, 80], [70, 38], [42, 66], [62, 46]];
+      for (const [cx, cy] of anchors) {
+        const puff = document.createElement("span");
+        const size = 38 + Math.random() * 14;
+        puff.style.width = puff.style.height = size + "%";
+        puff.style.left = cx + (Math.random() - 0.5) * 14 - size / 2 + "%";
+        puff.style.top = cy + (Math.random() - 0.5) * 12 - size / 2 + "%";
+        // each smudge wanders and breathes on its own clock, so gaps open and close
+        const drift = 7 + Math.random() * 6, pulse = 2.5 + Math.random() * 3;
+        puff.style.animation =
+          `smokeDrift ${drift}s ease-in-out ${-Math.random() * drift}s infinite alternate, ` +
+          `smokePulse ${pulse}s ease-in-out ${-Math.random() * pulse}s infinite alternate`;
+        smoke.appendChild(puff);
+      }
+      card.insertBefore(smoke, card.querySelector(".info"));
+      art.appendChild(card);
+    }
     if (featured.featured) {
       const tag = document.createElement("span");
       tag.className = "rateup";
@@ -106,6 +140,16 @@
       `5★ guaranteed by pull ${B.pity.hard5} · 4★ every ${B.pity.hard4}`;
   }
 
+  function lockedCard(item) {
+    const c = document.createElement("div");
+    c.className = "card locked r" + item.rarity;
+    const info = document.createElement("div");
+    info.className = "info";
+    info.innerHTML = '<span class="stars">' + "★".repeat(item.rarity) + "</span>???";
+    c.appendChild(info);
+    return c;
+  }
+
   function renderCollection() {
     const grid = $("collection");
     grid.innerHTML = "";
@@ -114,8 +158,8 @@
     for (const item of sorted) {
       const count = state.owned[item.name] || 0;
       if (count) have++;
-      const c = cardEl(item, { count });
-      if (!count) c.classList.add("locked");
+      // Locked items give nothing away: no art, no name, just the rarity and "???".
+      const c = count ? cardEl(item, { count }) : lockedCard(item);
       if (freshNames.has(item.name)) c.classList.add("fresh");
       grid.appendChild(c);
     }
@@ -577,8 +621,10 @@
 
   function drawDive(S, t) {
     const g = sc;
-    const color = FINAL[S.rarity];
     const p = clamp(t / (T.end - T.dive));
+    // highlight replays skip the horizon, so a 5★ turns purple → gold here instead
+    const color = S.diveFromPurple && S.rarity === 5
+      ? mix(PURPLE, GOLD, easeInOut(clamp((p - 0.1) / 0.35))) : FINAL[S.rarity];
     const diag = Math.hypot(W, H);
     const cx = W * 0.5;
     const cy = lerp(-0.05 * H, 0.5 * H, easeOut(clamp(p * 1.3)));
@@ -622,7 +668,10 @@
   }
 
   let sceneRaf = 0;
-  function playScene(rarity) {
+  // Tapping during the meteor jumps ahead to the final plunge at the camera (the same
+  // clip the "Skip all" highlights use); tapping during the plunge cuts to the reveal.
+  // startAt > 0 joins the meteor partway through; cues already behind it don't fire.
+  function playScene(rarity, startAt = 0) {
     const S = buildScene(rarity);
     const span = T.down - T.horizon;
     const cues = [
@@ -634,22 +683,56 @@
       [T.down, () => Sfx.dive()],
       [T.end - 120, () => Sfx.boom()],
     ];
+    let chimeTimer = 0;
+    // start the plunge fresh: the meteor turns purple → gold on the way in for a 5★
+    function enterDive() {
+      cues.forEach(([at], i) => { if (at < T.dive) S.fired.add(i); });
+      S.diveFromPurple = true;
+      Sfx.dive();
+      if (rarity === 5) chimeTimer = setTimeout(() => Sfx.tierUp(5), (T.end - T.dive) * 0.12);
+    }
+    cues.forEach(([at], i) => { if (at < startAt) S.fired.add(i); });
+    if (startAt >= T.dive) enterDive();
     return new Promise((resolve) => {
-      let start = null;
+      let start = null, offset = startAt, t = startAt, cut = false, jumpedAt = -1e9;
+      const onTap = () => {
+        if (t < T.dive) {
+          Sfx.stopAll();
+          offset += T.dive - t; // the next frame lands on the start of the plunge
+          t = T.dive;
+          jumpedAt = performance.now();
+          enterDive();
+        } else if (performance.now() - jumpedAt > 300) { // ignore a double tap on the jump
+          cut = true;
+        }
+      };
+      const end = () => {
+        if (tapResolve === onTap) tapResolve = null;
+        resolve();
+      };
+      tapResolve = onTap;
       function frame(now) {
-        if (skipAll) { Sfx.stopAll(); resolve(); return; }
+        if (skipAll || cut) {
+          clearTimeout(chimeTimer);
+          Sfx.stopAll();
+          end();
+          return;
+        }
         if (start === null) start = now;
-        const t = now - start;
+        t = now - start + offset;
         cues.forEach(([at, fn], i) => { if (t >= at && !S.fired.has(i)) { S.fired.add(i); fn(); } });
         if (t < T.horizon) drawSky(S, t);
         else if (t < T.dive) drawHorizon(S, t - T.horizon);
         else drawDive(S, t - T.dive);
         if (t < T.end) sceneRaf = requestAnimationFrame(frame);
-        else resolve();
+        else end();
       }
       sceneRaf = requestAnimationFrame(frame);
     });
   }
+  // Highlight replay: only the final plunge, the meteor rushing straight at the camera
+  // and filling the screen (purple for a 4★, purple → gold for a 5★).
+  const HIGHLIGHT_FROM = T.dive;
 
   // ---------- Reveal sequence ----------
   const overlay = $("reveal");
@@ -704,6 +787,7 @@
   }
 
   // opts.index / opts.total are set during a ×10: shorter holds, a counter, and 3★ shown as a card.
+  const SIL_MIN = 450; // ms the silhouette always shows, even when tapped through
   async function revealItem(item, isNew, opts = {}) {
     const multi = opts.total > 1;
     // edge-to-edge art always lands as a framed card; in a ×10, 3★ cut-outs do too
@@ -728,12 +812,20 @@
     scrim.className = "show-scrim";
     $("rv-counter").textContent = multi ? `${opts.index + 1} / ${opts.total}` : "";
     const art = artEl(item);
-    art.classList.add(asCard ? "card-frame" : "silhouette", "enter");
+    // everything starts as a glowing black silhouette, cards included
+    art.classList.add("silhouette", "enter");
+    if (asCard) art.classList.add("card-frame");
     if (asCard && item.fit !== "cover") art.classList.add("cutout-in-card");
     $("art-mount").replaceChildren(art);
 
+    const shownAt = performance.now();
     const finish = () => {
-      art.classList.remove("silhouette");
+      // even when tapped straight through, the silhouette is seen for a moment and
+      // then resolves (quicker than usual) into the art
+      if (art.classList.contains("silhouette")) {
+        const left = Math.max(0, SIL_MIN - (performance.now() - shownAt));
+        setTimeout(() => { art.classList.add("quick"); art.classList.remove("silhouette"); }, left);
+      }
       [scrim, name, ...stars.children, hint].forEach((el) => el.classList.add("in"));
       if (isNew) nb.classList.add("in");
     };
@@ -745,9 +837,13 @@
     restartAnim(bloom, "out");
     flash("#ffffff");
     if (asCard) {
-      // weapon card: no silhouette, it just lands, then name and stars
-      Sfx.pop();
+      // card: a short silhouette, it resolves, then name and stars
       if (await wait(500)) return finish();
+      art.classList.add("quick");
+      art.classList.remove("silhouette");
+      flash(color);
+      Sfx.pop();
+      if (await wait(350)) return finish();
       scrim.classList.add("in");
       name.classList.add("in");
       if (await wait(350)) return finish();
@@ -861,14 +957,31 @@
     // start loading the art now so it's ready when the cinematic ends
     results.forEach((r) => { if (r.image) new Image().src = r.image; });
     await playScene(best);
+    let skippedFrom = -1; // ×10: index of the first item the player didn't see
     for (let i = 0; i < results.length; i++) {
-      if (multi && skipAll) break;
+      if (multi && skipAll) { skippedFrom = i; break; }
       await revealItem(results[i], newFlags[i], { index: i, total: results.length });
-      if (multi && skipAll) break; // "Skip all" → straight to the summary
+      if (multi && skipAll) { skippedFrom = i + 1; break; } // this one was shown, finished
       $("skip").hidden = multi && i < results.length - 1 ? false : true;
       skipAll = false; // a single pull's Skip lands on the finished reveal; wait for a tap
       await wait(250); // ignore accidental double taps
       if (!skipAll) await waitTap();
+    }
+
+    // "Skip all" still shows every unseen 4★/5★: the meteor's final plunge at the camera
+    // (purple, or purple → gold), then its reveal; tap through them one at a time, then the summary.
+    if (skippedFrom >= 0) {
+      skipAll = false;
+      $("skip").hidden = true;
+      const highlights = results.map((item, idx) => ({ item, idx }))
+        .slice(skippedFrom).filter(({ item }) => item.rarity >= 4);
+      for (const { item, idx } of highlights) {
+        $("show").classList.remove("on");
+        await playScene(item.rarity, HIGHLIGHT_FROM);
+        await revealItem(item, newFlags[idx], { index: idx, total: results.length });
+        await wait(250);
+        await waitTap();
+      }
     }
     $("skip").hidden = true;
     Sfx.stopAll();
@@ -886,12 +999,38 @@
     particles = [];
   }
 
+  // ×10 reveal order, for anticipation: open on a 4★ (or the 5★ if it's the only
+  // highlight), then spread the other 4★/5★ evenly through the rest, best ones later,
+  // with the 3★ shuffled in between. Only the order shown changes, not what was pulled.
+  function revealOrder(results) {
+    if (results.length < 2) return results;
+    const shuffle = (a) => {
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    };
+    const hi = shuffle(results.filter((r) => r.rarity >= 4)).sort((a, b) => a.rarity - b.rarity);
+    const lo = shuffle(results.filter((r) => r.rarity < 4));
+    if (!hi.length) return lo;
+    const out = new Array(results.length).fill(null);
+    out[0] = hi.shift(); // lowest-rarity highlight leads
+    const n = results.length, k = hi.length;
+    let prev = 0;
+    hi.forEach((item, j) => {
+      let pos = Math.round(((j + 1) * n) / (k + 1));
+      pos = Math.min(n - (k - j), Math.max(prev + 1, pos)); // keep room for the rest
+      out[pos] = item;
+      prev = pos;
+    });
+    return out.map((slot) => slot || lo.shift());
+  }
+
   async function doPull(count) {
     Sfx.unlock(); // inside the tap, so iOS lets sound play
     const ownedBefore = { ...state.owned };
-    const results = G.pull(B, state, count);
-    if (!results) return;
+    const pulled = G.pull(B, state, count);
+    if (!pulled) return;
     save();
+    const results = revealOrder(pulled);
 
     const seen = new Set();
     const newFlags = results.map((item) => {
@@ -936,12 +1075,34 @@
     save();
     render();
   };
-  $("reset").onclick = () => {
-    if (!confirm("Reset all pulls, currency, and your collection?")) return;
+  // Two-tap confirm inside the page (no confirm() pop-up: some in-app browsers
+  // never show it and silently answer Cancel). The first tap arms it for 4s.
+  const resetBtn = $("reset");
+  const RESET_LABEL = resetBtn.textContent;
+  let resetArmed = 0;
+  resetBtn.onclick = () => {
+    if (!resetArmed) {
+      resetBtn.textContent = "Tap again to erase everything";
+      resetBtn.classList.add("armed");
+      resetArmed = setTimeout(disarmReset, 4000);
+      return;
+    }
+    disarmReset();
     state = G.newState(B);
     save();
+    freshNames = new Set();
+    $("tab-badge").hidden = true;
     render();
+    renderBannerArt(); // back to the mystery card
+    resetBtn.textContent = "Progress reset ✓";
+    setTimeout(() => { if (!resetArmed) resetBtn.textContent = RESET_LABEL; }, 1500);
   };
+  function disarmReset() {
+    clearTimeout(resetArmed);
+    resetArmed = 0;
+    resetBtn.textContent = RESET_LABEL;
+    resetBtn.classList.remove("armed");
+  }
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   addEventListener("resize", () => { if (!overlay.hidden) sizeCanvas(); });
 
@@ -956,7 +1117,7 @@
     const pickR = (r) => { const l = of(r); return l[Math.floor(Math.random() * l.length)]; };
     let results;
     if (m[1] === "10") {
-      results = [5, 4, 4, 3, 3, 3, 3, 3, 3, 3].map(pickR).sort(() => Math.random() - 0.5);
+      results = revealOrder([5, 4, 4, 3, 3, 3, 3, 3, 3, 3].map(pickR));
     } else {
       results = [pickR(+m[1])];
     }

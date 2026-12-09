@@ -57,8 +57,27 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
   box-shadow: 0 0 40px rgba(245, 185, 66, 0.25);
 }
 .banner-art .card { width: 100%; height: 100%; border-radius: 0; }
+/* Rate-up card: silhouette + black clouds so the featured character stays a mystery */
+.card.mystery img {
+  filter: brightness(0) blur(1.5px) drop-shadow(0 0 3px var(--rc)) drop-shadow(0 0 22px var(--rc));
+}
+.card.mystery .smoke { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.card.mystery .smoke span {
+  position: absolute; border-radius: 50%;
+  background: radial-gradient(circle, rgba(6,4,14,0.97) 0%, rgba(6,4,14,0.85) 38%, rgba(6,4,14,0) 70%);
+}
+@keyframes smokeDrift {
+  0%   { transform: translate(-10%, 5%) scale(0.94); }
+  33%  { transform: translate(8%, -6%) scale(1.06); }
+  66%  { transform: translate(-5%, -9%) scale(0.98); }
+  100% { transform: translate(10%, 6%) scale(1.1); }
+}
+@keyframes smokePulse {
+  from { opacity: 1; }
+  to { opacity: 0.75; }
+}
 .banner-art .rateup {
-  position: absolute; top: 12px; left: 12px; background: var(--r5); color: #2a1a00;
+  z-index: 1; position: absolute; top: 12px; left: 12px; background: var(--r5); color: #2a1a00;
   font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 999px;
 }
 
@@ -87,6 +106,7 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 }
 .secondary:disabled { opacity: 0.4; }
 .danger { border-color: #6b2a3a; color: #ff8fa3; margin-top: 24px; }
+.danger.armed { background: #ff4f7b; border-color: #ff4f7b; color: #fff; font-weight: 700; }
 .rates { color: var(--muted); font-size: 12px; text-align: center; margin-top: 12px; }
 
 /* Cards */
@@ -102,7 +122,6 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 /* cut-out art sits whole on a rarity-tinted backdrop instead of being cropped */
 .card.cutout { background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 55%, #1b1533), #120d26 85%); }
 .card.cutout img { object-fit: contain; padding: 6% 6% 18%; }
-.card.locked.cutout img { filter: brightness(0); opacity: 0.6; }
 .card .placeholder {
   width: 100%; height: 100%; display: grid; place-items: center;
   font-size: 26cqw; font-weight: 800; color: rgba(255,255,255,0.9);
@@ -118,7 +137,11 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
   position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.7);
   font-size: 12px; padding: 1px 7px; border-radius: 999px;
 }
-.card.locked { filter: grayscale(1) brightness(0.35); }
+.card.locked {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 18%, #15102a), #0c0819 85%);
+  border-color: color-mix(in srgb, var(--rc) 45%, #2a2350);
+}
+.card.locked .info { background: none; color: var(--muted); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
 .summary { color: var(--muted); text-align: center; }
@@ -189,8 +212,9 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 .art.silhouette img, .art.silhouette svg {
   filter: brightness(0) drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 26px var(--glow));
 }
+.art.quick img, .art.quick svg { transition-duration: 0.5s; }
 .art.enter { animation: artIn 1.1s cubic-bezier(.2,.9,.25,1) both; }
-@keyframes artIn { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
+@keyframes artIn { from { opacity: 0; transform: scale(1.35); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
 .art.breathe { animation: breathe 3s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.015) translateY(-4px); } }
 
@@ -226,7 +250,7 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
   color: var(--muted); font-size: 13px; opacity: 0; transition: opacity 0.4s; z-index: 2;
 }
 .rv-hint.in { opacity: 1; }
-/* 3★ items in a ×10 show as a framed card instead of a silhouette */
+/* 3★ items in a ×10 (and edge-to-edge art) land as a framed card, after a short silhouette */
 .art.card-frame {
   width: 78%; height: auto; aspect-ratio: 3 / 4; padding: 7%;
   border: 2px solid var(--glow); border-radius: 18px;

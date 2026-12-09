@@ -19,10 +19,11 @@
     const { rates, pity } = banner;
     if (pullNumber >= pity.hard5) return 1;
     if (pullNumber < pity.softStart5) return rates[5];
-    // Rise linearly from the base rate to 100% at hard pity.
-    const steps = pity.hard5 - pity.softStart5;
-    const t = (pullNumber - pity.softStart5 + 1) / steps;
-    return rates[5] + (1 - rates[5]) * t;
+    // Soft pity: from softStart5 the chance climbs on an accelerating curve, a nudge at
+    // first and steeper the closer it gets, reaching 100% at hard pity.
+    // softCurve 1 = straight line; higher = gentler start, steeper finish.
+    const t = (pullNumber - pity.softStart5 + 1) / (pity.hard5 - pity.softStart5 + 1);
+    return rates[5] + (1 - rates[5]) * Math.pow(t, pity.softCurve || 1);
   }
 
   function pick(list, rng) {

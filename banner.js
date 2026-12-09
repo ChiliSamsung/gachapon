@@ -19,7 +19,8 @@ window.BANNER = {
     4: 0.051,   // 5.1% base chance for a 4★
   },
   pity: {
-    softStart5: 74, // from this pull on, 5★ chance rises sharply
+    softStart5: 50, // from this pull on, the 5★ chance starts climbing...
+    softCurve: 2,   // ...slowly at first, then faster and faster (1 = straight line)
     hard5: 90,      // a 5★ is guaranteed by this pull
     hard4: 10,      // a 4★ or better is guaranteed every 10 pulls
     featuredChance: 0.5, // chance a 5★ is the featured one (losing guarantees the next)

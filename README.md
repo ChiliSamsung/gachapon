@@ -7,16 +7,19 @@ feel like an app. Progress is saved on each person's own device.
 ## Features
 
 - ×1 and ×10 pulls with 5★ / 4★ / 3★ rates
-- Pity: soft pity from pull 74, guaranteed 5★ by 90, guaranteed 4★ every 10
+- Pity: soft pity from pull 50 (the 5★ chance climbs faster and faster), guaranteed 5★ by 90, guaranteed 4★ every 10
 - 50/50 on the featured 5★ (lose it and the next 5★ is guaranteed featured)
 - Pull animation: blue sky opens, clouds spiral into a ring in the top left, and a star drops through it.
   Cut to the meteor streaking over the horizon, glowing brighter and shifting blue → purple → gold to
   tease the rarity. It plunges, then streaks down at the camera and fills the screen. The item appears as
   a glowing silhouette for 2 seconds, resolves into its art, stars burst around it, and the name and
   stars ding in on the middle left. All sound is synthesized (🔊 button mutes it).
+  Tap during the meteor to jump straight to the final plunge (tap again to go right to the reveal),
+  for ×1 and ×10 alike.
 - ×10: one shooting-star animation coloured by the best item of the ten, then each item is revealed in
   turn (4★/5★ with a shorter silhouette, 3★ as a framed card) with a 1/10 counter. Tap once to finish a
-  reveal, again for the next; **Skip all** jumps straight to the results grid.
+  reveal, again for the next; **Skip all** jumps ahead, but every 4★/5★ not yet seen still gets the meteor's
+  final plunge at the camera (purple, or purple → gold) and its reveal, one tap at a time, before the results grid.
 - Results fly into the Collection tab; new items are highlighted
 - Debug menu: hold the banner title for 2 seconds to replay the pull for any item, or a sample ×10
   (nothing is spent or saved)
