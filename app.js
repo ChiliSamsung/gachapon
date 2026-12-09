@@ -81,9 +81,7 @@
     $("hard4").textContent = B.pity.hard4;
     $("guarantee").hidden = !state.guaranteed;
     $("cost1").textContent = "✦ " + B.pullCost;
-    $("cost10").textContent = "✦ " + B.pullCost * 10;
     $("pull1").disabled = state.currency < B.pullCost;
-    $("pull10").disabled = state.currency < B.pullCost * 10;
     const claimed = state.lastDaily === today();
     $("daily").disabled = claimed;
     $("daily").textContent = claimed ? "Daily claimed — come back tomorrow" : "Claim daily +" + B.dailyBonus + " ✦";
@@ -150,42 +148,171 @@
     }
   }
 
-  // ---------- Particles ----------
+
+  // ---------- Sound (synthesized with Web Audio, no files) ----------
+  const Sfx = (function () {
+    const MUTE_KEY = "gachapon:muted";
+    let muted = false;
+    try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (_) {}
+    let ac = null, master = null, noiseBuf = null;
+    const live = new Set();
+
+    // Must first run inside a tap (iOS only allows audio to start from a gesture).
+    function unlock() {
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ac = new AC();
+        master = ac.createGain();
+        master.gain.value = muted ? 0 : 0.7;
+        master.connect(ac.destination);
+        noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ac.state === "suspended") ac.resume();
+    }
+    function ok() { return ac && !muted; }
+    function track(src) { live.add(src); src.onended = () => live.delete(src); }
+    function env(g, at, dur, peak, attack) {
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(peak, at + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    }
+    function noise(dur, o = {}) {
+      if (!ok()) return;
+      const at = ac.currentTime + (o.delay || 0);
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuf; src.loop = true;
+      const f = ac.createBiquadFilter();
+      f.type = o.type || "bandpass"; f.Q.value = o.q || 1;
+      f.frequency.setValueAtTime(o.f0 || 800, at);
+      if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, at + dur);
+      const g = ac.createGain();
+      env(g, at, dur, o.gain || 0.3, o.attack != null ? o.attack : dur * 0.3);
+      src.connect(f).connect(g).connect(master);
+      src.start(at); src.stop(at + dur + 0.05); track(src);
+    }
+    function tone(freq, dur, o = {}) {
+      if (!ok()) return;
+      const at = ac.currentTime + (o.delay || 0);
+      const osc = ac.createOscillator();
+      osc.type = o.type || "sine";
+      osc.frequency.setValueAtTime(freq, at);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, at + dur);
+      const g = ac.createGain();
+      env(g, at, dur, o.gain || 0.2, o.attack || 0.005);
+      osc.connect(g).connect(master);
+      osc.start(at); osc.stop(at + dur + 0.05); track(osc);
+    }
+    function bell(freq, dur, gain, delay = 0) {
+      tone(freq, dur, { gain, delay });
+      tone(freq * 2.76, dur * 0.5, { gain: gain * 0.25, delay });
+      tone(freq * 5.4, dur * 0.25, { gain: gain * 0.1, delay });
+    }
+
+    return {
+      unlock,
+      isMuted: () => muted,
+      setMuted(m) {
+        muted = m;
+        try { localStorage.setItem(MUTE_KEY, m ? "1" : "0"); } catch (_) {}
+        if (master) master.gain.value = m ? 0 : 0.7;
+      },
+      stopAll() { live.forEach((s) => { try { s.stop(); } catch (_) {} }); live.clear(); },
+      skyOpen() { noise(1.6, { type: "lowpass", f0: 300, f1: 1400, gain: 0.25, attack: 0.6 }); },
+      vortex() {
+        noise(2.0, { type: "bandpass", f0: 180, f1: 700, q: 2, gain: 0.35, attack: 1.4 });
+        tone(55, 2.0, { to: 82, gain: 0.12, attack: 1.2 });
+      },
+      shoot() { noise(0.7, { f0: 600, f1: 4000, q: 1.5, gain: 0.4, attack: 0.15 }); },
+      streak(dur) { noise(dur, { f0: 900, f1: 1600, q: 0.8, gain: 0.16, attack: dur * 0.6 }); },
+      tierUp(level) {
+        // rising three-note chime when the meteor changes colour
+        const base = level === 5 ? [784, 988, 1175, 1568] : [659, 784, 988];
+        base.forEach((f, i) => bell(f, 0.9, 0.12, i * 0.08));
+      },
+      dive() {
+        noise(0.5, { f0: 3000, f1: 400, q: 1, gain: 0.3, attack: 0.05 });
+        noise(1.5, { f0: 250, f1: 3500, q: 1.2, gain: 0.45, attack: 1.3, delay: 0.45 });
+      },
+      boom() {
+        tone(90, 1.6, { to: 30, gain: 0.6, attack: 0.01 });
+        noise(1.3, { type: "lowpass", f0: 1200, f1: 80, gain: 0.5, attack: 0.01 });
+      },
+      hum() { tone(110, 2.2, { gain: 0.1, attack: 0.8 }); tone(165, 2.2, { gain: 0.06, attack: 1.0 }); },
+      resolve() {
+        noise(0.8, { type: "highpass", f0: 5000, gain: 0.12, attack: 0.02 });
+        [523, 659, 784, 1047].forEach((f, i) => bell(f, 1.8, 0.09, i * 0.03));
+      },
+      pop() {
+        tone(500, 0.14, { to: 1500, type: "triangle", gain: 0.25 });
+        for (let i = 0; i < 6; i++) tone(1800 + Math.random() * 2400, 0.25, { gain: 0.05, delay: 0.04 + i * 0.035 });
+      },
+      ding(i) { bell([1047, 1319, 1568, 2093, 2637][i] || 2637, 1.2, 0.22); },
+    };
+  })();
+
+  const muteBtn = $("mute");
+  function renderMute() { muteBtn.textContent = Sfx.isMuted() ? "🔇" : "🔊"; }
+  muteBtn.onclick = () => { Sfx.unlock(); Sfx.setMuted(!Sfx.isMuted()); renderMute(); };
+  renderMute();
+
+  // ---------- Canvases ----------
   const fx = $("fx");
   const ctx = fx.getContext("2d");
+  const scene = $("scene");
+  const sc = scene.getContext("2d");
+  let W = innerWidth, H = innerHeight;
+
+  function sizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    for (const [c, g] of [[fx, ctx], [scene, sc]]) {
+      c.width = W * dpr; c.height = H * dpr;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+
+  // ---------- Particles (fx layer, above the reveal) ----------
   let particles = [];
   let fxRunning = false;
 
-  function sizeCanvas() {
-    const dpr = window.devicePixelRatio || 1;
-    fx.width = innerWidth * dpr;
-    fx.height = innerHeight * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  function burst(color, count, x = innerWidth / 2, y = innerHeight * 0.45) {
+  function burst(color, count, x = W / 2, y = H * 0.45, o = {}) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const s = 2 + Math.random() * 9;
+      const s = (o.speed || 1) * (2 + Math.random() * 8);
+      const r0 = o.ring ? o.ring * (0.7 + Math.random() * 0.5) : 0;
       particles.push({
-        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2,
-        life: 1, decay: 0.008 + Math.random() * 0.015,
-        size: 1.5 + Math.random() * 3.5, color: Math.random() < 0.25 ? "#ffffff" : color,
+        x: x + Math.cos(a) * r0, y: y + Math.sin(a) * r0,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5,
+        life: 1, decay: 0.008 + Math.random() * 0.014,
+        size: (o.star ? 4 : 1.5) + Math.random() * (o.star ? 7 : 3.5),
+        color: Math.random() < 0.3 ? "#ffffff" : color, star: !!o.star,
       });
     }
     if (!fxRunning) { fxRunning = true; requestAnimationFrame(tick); }
   }
+  function sparkle(g, x, y, r) {
+    g.beginPath();
+    g.moveTo(x, y - r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.quadraticCurveTo(x, y, x, y + r);
+    g.quadraticCurveTo(x, y, x - r, y);
+    g.quadraticCurveTo(x, y, x, y - r);
+    g.fill();
+  }
   function tick() {
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.clearRect(0, 0, W, H);
     particles = particles.filter((p) => p.life > 0);
     for (const p of particles) {
       p.x += p.vx; p.y += p.vy;
-      p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.12;
+      p.vx *= 0.96; p.vy = p.vy * 0.96 + 0.08;
       p.life -= p.decay;
       ctx.globalAlpha = Math.max(p.life, 0);
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.star) sparkle(ctx, p.x, p.y, p.size * (0.6 + p.life * 0.4));
+      else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
     if (particles.length) requestAnimationFrame(tick);
@@ -197,15 +324,347 @@
     f.style.background = color;
     restartAnim(f, "go");
   }
-  function replay(el) {
-    el.style.animation = "none";
-    void el.offsetWidth;
-    el.style.animation = "";
-  }
   function restartAnim(el, cls) {
     el.classList.remove(cls);
     void el.offsetWidth; // force reflow so the animation restarts
     el.classList.add(cls);
+  }
+
+  // ---------- The meteor cinematic (drawn on #scene) ----------
+  // Timeline in ms. Each scene is a hard cut.
+  const T = {
+    vortex: 900,    // clouds start spiralling into a ring, top left
+    shoot: 2700,    // a star drops through the ring
+    horizon: 3350,  // CUT: meteor streaks along the horizon, colour builds
+    down: 6450,     // meteor turns and plunges
+    dive: 6900,     // CUT: it streaks down at the camera and fills the screen
+    end: 8300,
+  };
+  const TAU = Math.PI * 2;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const BLUE = [120, 175, 255], PURPLE = [195, 115, 255], GOLD = [255, 200, 85];
+  const mix = (a, b, t) => a.map((v, i) => Math.round(lerp(v, b[i], t)));
+  const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const FINAL = { 3: BLUE, 4: PURPLE, 5: GOLD };
+
+  // How far along the horizon streak (0..1) each colour change happens.
+  const SHIFTS = { 3: [], 4: [[0.38, 0.52, 4]], 5: [[0.3, 0.44, 4], [0.64, 0.78, 5]] };
+  function meteorColor(rarity, p) {
+    let c = BLUE;
+    for (const [s, e, lvl] of SHIFTS[rarity]) {
+      const target = lvl === 4 ? PURPLE : GOLD;
+      if (p >= s) c = mix(c, target, clamp((p - s) / (e - s)));
+    }
+    return c;
+  }
+
+  function makeCloud(tint) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d");
+    const blobs = [[128, 145, 72], [78, 155, 52], [178, 155, 54], [104, 112, 50], [154, 110, 48], [56, 170, 36], [202, 170, 36]];
+    for (const [x, y, r] of blobs) {
+      const gr = g.createRadialGradient(x, y - r * 0.3, 0, x, y, r);
+      gr.addColorStop(0, rgba([255, 255, 255], 1));
+      gr.addColorStop(0.55, rgba(tint, 0.85));
+      gr.addColorStop(1, rgba(tint, 0));
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    }
+    return c;
+  }
+  const CLOUD = makeCloud([238, 244, 255]);
+  // single soft puff, used for the swirling vortex so the ring reads as one mass
+  function makePuff(inner, outer) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    const gr = g.createRadialGradient(56, 54, 0, 64, 64, 64);
+    gr.addColorStop(0, rgba(inner, 0.95));
+    gr.addColorStop(0.5, rgba(outer, 0.6));
+    gr.addColorStop(1, rgba(outer, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return c;
+  }
+  const PUFF = makePuff([255, 255, 255], [225, 235, 252]);
+  const PUFF_DARK = makePuff([190, 202, 228], [120, 138, 180]);
+
+  function buildScene(rarity) {
+    const rnd = Math.random;
+    return {
+      rarity,
+      cover: Array.from({ length: 30 }, () => { const x = rnd(); return { x, y: rnd() * 1.2 - 0.1, s: 0.55 + rnd() * 0.6, side: x < 0.5 ? -1 : 1 }; }),
+      drift: Array.from({ length: 8 }, () => ({ x: rnd() * 1.3 - 0.15, y: 0.3 + rnd() * 0.65, s: 0.3 + rnd() * 0.35, v: 0.01 + rnd() * 0.02 })),
+      vortex: Array.from({ length: 110 }, (_, i) => ({ a: (i / 110) * TAU * 3 + rnd() * 0.4, k: rnd(), s: 0.55 + rnd() * 0.6, dark: rnd() < 0.45 })).sort((a, b) => b.dark - a.dark),
+      stars: Array.from({ length: 140 }, () => ({ x: rnd(), y: rnd() * 0.7, r: 0.4 + rnd() * 1.2, tw: rnd() * TAU })),
+      hills: [rnd() * 10, rnd() * 10, rnd() * 10, rnd() * 10],
+      lines: Array.from({ length: 70 }, () => ({ a: rnd() * TAU, d: rnd(), len: 0.1 + rnd() * 0.25 })),
+      trail: [], sparks: [], fired: new Set(),
+    };
+  }
+
+  function drawSky(S, t) {
+    const g = sc;
+    // clear blue day sky that dims a little as the vortex gathers
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#2f78d6"); sky.addColorStop(0.6, "#6fb0f0"); sky.addColorStop(1, "#bfe2ff");
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    const vp = easeOut(clamp((t - T.vortex) / (T.shoot - T.vortex)));
+    g.fillStyle = `rgba(16,28,70,${0.32 * vp})`; g.fillRect(0, 0, W, H);
+
+    for (const d of S.drift) {
+      const sz = d.s * Math.max(W, H) * 0.55;
+      const x = ((d.x + (d.v * t) / 1000) % 1.4) * W - sz * 0.3;
+      g.globalAlpha = 0.75;
+      g.drawImage(CLOUD, x - sz / 2, d.y * H - sz / 2, sz, sz);
+    }
+    g.globalAlpha = 1;
+
+    // the cloud vortex, top-left
+    const R = Math.max(44, Math.min(W, H) * 0.14);
+    const V = { x: W * 0.26, y: H * 0.2 };
+    if (t > T.vortex) {
+      const e = vp;
+      const spin = ((t - T.vortex) / 1000) * (1.1 + 1.6 * e);
+      // the eye of the vortex glows from inside
+      const eyeR = R * (0.2 + 0.8 * e);
+      const eye = g.createRadialGradient(V.x, V.y, 0, V.x, V.y, eyeR * 1.15);
+      eye.addColorStop(0, `rgba(255,255,255,${0.95 * e})`);
+      eye.addColorStop(0.45, `rgba(170,205,255,${0.8 * e})`);
+      eye.addColorStop(1, "rgba(40,70,150,0)");
+      g.fillStyle = eye; g.beginPath(); g.arc(V.x, V.y, eyeR * 1.15, 0, TAU); g.fill();
+      for (const v of S.vortex) {
+        const rad = R * (1 + 0.45 * v.k) + R * 4.5 * (1 - e) * (0.5 + v.k);
+        const ang = v.a + spin * (1.4 - v.k * 0.6);
+        const sz = R * 1.5 * v.s * (0.8 + 0.6 * (1 - e));
+        const x = V.x + Math.cos(ang) * rad, y = V.y + Math.sin(ang) * rad * 0.92;
+        g.globalAlpha = clamp(e * 1.4) * 0.8;
+        g.drawImage(v.dark ? PUFF_DARK : PUFF, x - sz / 2, y - sz / 2, sz, sz);
+      }
+      g.globalAlpha = 1;
+    }
+
+    // a star drops in from the corner and punches through the ring
+    if (t > T.shoot) {
+      const p = clamp((t - T.shoot) / (T.horizon - T.shoot));
+      const E = { x: W * 1.15, y: H * 1.1 };
+      const Sx = V.x - (E.x - V.x) * 0.22, Sy = V.y - (E.y - V.y) * 0.22;
+      const q = p * p;
+      const hx = lerp(Sx, E.x, q), hy = lerp(Sy, E.y, q);
+      const head = 3 + 16 * p;
+      drawMeteor(g, hx, hy, Math.atan2(E.y - Sy, E.x - Sx), head, Math.hypot(W, H) * (0.12 + 0.3 * p), BLUE, 1.2);
+      if (p > 0.82) { g.fillStyle = `rgba(255,255,255,${(p - 0.82) / 0.18})`; g.fillRect(0, 0, W, H); }
+    }
+
+    // opening: a white cloud bank parts to reveal the sky
+    if (t < 1500) {
+      const p = easeInOut(clamp(t / 1300));
+      g.fillStyle = `rgba(236,243,255,${Math.pow(1 - p, 1.5)})`; g.fillRect(0, 0, W, H);
+      for (const c of S.cover) {
+        const sz = c.s * Math.max(W, H) * 0.7;
+        g.globalAlpha = 1 - p * 0.85;
+        g.drawImage(CLOUD, c.x * W + c.side * p * W * 0.9 - sz / 2, c.y * H - sz / 2, sz, sz);
+      }
+      g.globalAlpha = 1;
+    }
+  }
+
+  // A glowing head with a tapered tail pointing back along `ang`.
+  function drawMeteor(g, x, y, ang, head, tail, color, glow) {
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    const tx = x - Math.cos(ang) * tail, ty = y - Math.sin(ang) * tail;
+    const lg = g.createLinearGradient(x, y, tx, ty);
+    lg.addColorStop(0, rgba(color, 0.9)); lg.addColorStop(1, rgba(color, 0));
+    const nx = -Math.sin(ang) * head * 0.9, ny = Math.cos(ang) * head * 0.9;
+    g.fillStyle = lg;
+    g.beginPath(); g.moveTo(x + nx, y + ny); g.lineTo(tx, ty); g.lineTo(x - nx, y - ny); g.closePath(); g.fill();
+    const gr = g.createRadialGradient(x, y, 0, x, y, head * 4 * glow);
+    gr.addColorStop(0, "rgba(255,255,255,1)");
+    gr.addColorStop(0.18, rgba(color, 0.95));
+    gr.addColorStop(1, rgba(color, 0));
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, head * 4 * glow, 0, TAU); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, head * 0.55, 0, TAU); g.fill();
+    g.restore();
+  }
+
+  function hillY(S, x, layer) {
+    const hy = H * 0.7 + layer * H * 0.05;
+    const h = S.hills;
+    return hy - Math.sin(x * 0.006 + h[layer * 2]) * 16 - Math.sin(x * 0.017 + h[layer * 2 + 1]) * 8 - (layer ? 0 : 12);
+  }
+  function drawHills(S, layer, color) {
+    const g = sc;
+    g.fillStyle = color;
+    g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W + 10; x += 10) g.lineTo(x, hillY(S, x, layer));
+    g.lineTo(W, H); g.closePath(); g.fill();
+  }
+
+  function drawHorizon(S, t) {
+    const g = sc;
+    const span = T.down - T.horizon;
+    const p = clamp(t / span);
+    const color = meteorColor(S.rarity, p);
+    const glow = 1 + p * { 3: 0.7, 4: 1.3, 5: 2.1 }[S.rarity];
+
+    const sky = g.createLinearGradient(0, 0, 0, H * 0.75);
+    sky.addColorStop(0, "#060f2a"); sky.addColorStop(0.65, "#183067"); sky.addColorStop(1, "#46689f");
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    for (const s of S.stars) {
+      g.globalAlpha = 0.35 + 0.35 * Math.sin(s.tw + t / 400);
+      g.fillStyle = "#dfe8ff";
+      g.fillRect(s.x * W, s.y * H, s.r, s.r);
+    }
+    g.globalAlpha = 1;
+
+    // meteor path: a long arc across the sky, then a sharp plunge
+    let x, y, ang;
+    if (t < span) {
+      x = lerp(-0.12 * W, 0.8 * W, p);
+      y = lerp(0.24 * H, 0.42 * H, p) - Math.sin(p * Math.PI) * H * 0.05;
+      ang = Math.atan2(0.18 * H - Math.cos(p * Math.PI) * Math.PI * H * 0.05, 0.92 * W);
+    } else {
+      const q = clamp((t - span) / (T.dive - T.down));
+      const x0 = 0.8 * W, y0 = 0.42 * H;
+      x = lerp(x0, 0.9 * W, q); y = lerp(y0, H * 0.78, q * q);
+      ang = Math.atan2(H * 0.36 * 2 * q + 1, 0.1 * W);
+    }
+    S.trail.push({ x, y });
+    if (S.trail.length > 46) S.trail.shift();
+    // point the tail along the real direction of travel
+    const back = S.trail[Math.max(0, S.trail.length - 5)];
+    if (Math.hypot(x - back.x, y - back.y) > 2) ang = Math.atan2(y - back.y, x - back.x);
+
+    // sky lights up around the meteor
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    const hz = H * 0.7;
+    const lr = W * 0.35 * glow;
+    const hg = g.createRadialGradient(x, hz, 0, x, hz, lr);
+    hg.addColorStop(0, rgba(color, 0.35)); hg.addColorStop(1, rgba(color, 0));
+    g.fillStyle = hg; g.fillRect(0, 0, W, H);
+    g.restore();
+
+    drawHills(S, 0, "#0e1838");
+    drawHills(S, 1, "#060a1c");
+
+    // trail of fading embers
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    const head = 5 + 3 * glow;
+    g.lineCap = "butt";
+    for (let i = 1; i < S.trail.length; i++) {
+      const k = i / S.trail.length;
+      const a = S.trail[i - 1], b = S.trail[i];
+      g.strokeStyle = rgba(color, 0.55 * k);
+      g.lineWidth = head * 2 * (0.15 + 0.85 * k);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+    if (Math.random() < 0.9) {
+      S.sparks.push({ x, y, vx: (Math.random() - 0.7) * 2, vy: Math.random() * 1.5, life: 1 });
+    }
+    S.sparks = S.sparks.filter((s) => (s.life -= 0.025) > 0);
+    for (const s of S.sparks) {
+      s.x += s.vx; s.y += s.vy;
+      g.fillStyle = rgba(color, s.life);
+      g.fillRect(s.x, s.y, 2, 2);
+    }
+    g.restore();
+
+    // a pulse ring each time the colour steps up
+    for (const [s, e] of SHIFTS[S.rarity]) {
+      const since = (p - e) * span;
+      if (since > 0 && since < 700) {
+        const k = since / 700;
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        g.strokeStyle = rgba(color, 1 - k);
+        g.lineWidth = 3 * (1 - k) + 1;
+        g.beginPath(); g.arc(x, y, head * (2 + 14 * k), 0, TAU); g.stroke();
+        g.restore();
+      }
+    }
+    drawMeteor(g, x, y, ang, head, W * 0.12 * glow, color, glow);
+  }
+
+  function drawDive(S, t) {
+    const g = sc;
+    const color = FINAL[S.rarity];
+    const p = clamp(t / (T.end - T.dive));
+    const diag = Math.hypot(W, H);
+    const cx = W * 0.5;
+    const cy = lerp(-0.05 * H, 0.5 * H, easeOut(clamp(p * 1.3)));
+    const r = 8 * Math.exp((p / 0.85) * Math.log(diag / 8));
+
+    const bg = g.createRadialGradient(cx, cy, 0, W / 2, H / 2, diag * 0.7);
+    bg.addColorStop(0, rgba(mix(color, [0, 0, 0], 0.55), 1));
+    bg.addColorStop(1, "#02030a");
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+    // speed lines rushing past
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.strokeStyle = rgba(color, 0.55);
+    g.lineCap = "round";
+    for (const l of S.lines) {
+      const d = ((l.d + t / 700) % 1);
+      const r0 = d * d * diag * 0.9 + r * 0.6;
+      const r1 = r0 + l.len * diag * (0.3 + d);
+      g.lineWidth = 1 + d * 3;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(l.a) * r0, cy + Math.sin(l.a) * r0);
+      g.lineTo(cx + Math.cos(l.a) * r1, cy + Math.sin(l.a) * r1);
+      g.stroke();
+    }
+    g.restore();
+
+    // tail streaming up behind the head
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    const tg = g.createLinearGradient(cx, cy, cx, cy - H * 0.9);
+    tg.addColorStop(0, rgba(color, 0.9)); tg.addColorStop(1, rgba(color, 0));
+    g.fillStyle = tg;
+    g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx, cy - H * 0.9); g.lineTo(cx + r, cy); g.closePath(); g.fill();
+    const hg = g.createRadialGradient(cx, cy, 0, cx, cy, r * 2.2);
+    hg.addColorStop(0, "#ffffff"); hg.addColorStop(0.35, rgba(color, 1)); hg.addColorStop(1, rgba(color, 0));
+    g.fillStyle = hg; g.beginPath(); g.arc(cx, cy, r * 2.2, 0, TAU); g.fill();
+    g.restore();
+
+    if (p > 0.8) { g.fillStyle = rgba(color, clamp((p - 0.8) / 0.15)); g.fillRect(0, 0, W, H); }
+  }
+
+  let sceneRaf = 0;
+  function playScene(rarity) {
+    const S = buildScene(rarity);
+    const span = T.down - T.horizon;
+    const cues = [
+      [0, () => Sfx.skyOpen()],
+      [T.vortex, () => Sfx.vortex()],
+      [T.shoot, () => Sfx.shoot()],
+      [T.horizon, () => Sfx.streak((T.down - T.horizon) / 1000)],
+      ...SHIFTS[rarity].map(([s, , lvl]) => [T.horizon + s * span, () => Sfx.tierUp(lvl)]),
+      [T.down, () => Sfx.dive()],
+      [T.end - 120, () => Sfx.boom()],
+    ];
+    return new Promise((resolve) => {
+      let start = null;
+      function frame(now) {
+        if (skipAll) { Sfx.stopAll(); resolve(); return; }
+        if (start === null) start = now;
+        const t = now - start;
+        cues.forEach(([at, fn], i) => { if (t >= at && !S.fired.has(i)) { S.fired.add(i); fn(); } });
+        if (t < T.horizon) drawSky(S, t);
+        else if (t < T.dive) drawHorizon(S, t - T.horizon);
+        else drawDive(S, t - T.dive);
+        if (t < T.end) sceneRaf = requestAnimationFrame(frame);
+        else resolve();
+      }
+      sceneRaf = requestAnimationFrame(frame);
+    });
   }
 
   // ---------- Reveal sequence ----------
@@ -230,126 +689,135 @@
   function waitTap() {
     return new Promise((resolve) => { tapResolve = (v) => { tapResolve = null; resolve(v); }; });
   }
-  function stage(name) {
-    document.querySelectorAll(".stage").forEach((s) => s.classList.toggle("show", s.id === "stage-" + name));
+
+  // Art for the reveal: the item's image, or a drawn stand-in figure.
+  function placeholderArt(item) {
+    const c = RARITY_COLOR[item.rarity];
+    const shape = item.rarity >= 4
+      ? '<path d="M150 50c-40 0-66 31-66 72 0 29 13 52 32 64-55 15-90 58-100 132-2 15 8 32 23 32h222c15 0 25-17 23-32-10-74-45-117-100-132 19-12 32-35 32-64 0-41-26-72-66-72z" fill="url(#pg)"/>'
+      : '<path d="M150 40 252 165 150 370 48 165z" fill="url(#pg)"/><path d="M48 165h204M150 40 112 165l38 205 38-205z" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="3"/>';
+    const wrap = document.createElement("div");
+    wrap.innerHTML =
+      '<svg viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">' +
+      `<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>${shape}` +
+      `<text x="150" y="${item.rarity >= 4 ? 320 : 230}" font-family="-apple-system,sans-serif" font-size="56" font-weight="800" text-anchor="middle" fill="rgba(20,10,40,.45)">${initials(item.name)}</text></svg>`;
+    return wrap.firstChild;
+  }
+  function artEl(item) {
+    const art = document.createElement("div");
+    art.className = "art";
+    if (item.image) {
+      const img = document.createElement("img");
+      img.src = item.image;
+      img.alt = item.name;
+      img.draggable = false;
+      img.onerror = () => img.replaceWith(placeholderArt(item));
+      art.appendChild(img);
+    } else {
+      art.appendChild(placeholderArt(item));
+    }
+    return art;
   }
 
-  async function playCapsule(best) {
-    stage("capsule");
-    const cap = $("capsule");
-    cap.className = "capsule";
-    cap.style.setProperty("--cap", RARITY_COLOR[3]);
-    void cap.offsetWidth;
-    cap.classList.add("drop");
-    if (await wait(650)) return;
-
-    cap.classList.remove("drop");
-    restartAnim(cap, "wobble");
-    // Tease: the capsule shifts color mid-wobble if the pull is good.
-    if (best >= 4) {
-      if (await wait(380)) return;
-      cap.style.setProperty("--cap", RARITY_COLOR[4]);
-    }
-    if (best === 5) {
-      if (await wait(300)) return;
-      cap.style.setProperty("--cap", RARITY_COLOR[5]);
-    }
-    if (await wait(best === 5 ? 320 : best === 4 ? 620 : 1000)) return;
-
-    cap.classList.remove("wobble");
-    cap.classList.add("open");
-    const rays = $("rays");
-    rays.style.setProperty("--ray", RARITY_COLOR[best]);
-    restartAnim(rays, "go");
-    flash(RARITY_COLOR[best]);
-    burst(RARITY_COLOR[best], best === 5 ? 160 : best === 4 ? 90 : 45);
-    await wait(850);
-  }
-
-  function showItem(item, index, total, isNew) {
-    stage("card");
+  async function revealItem(item, isNew) {
     const color = RARITY_COLOR[item.rarity];
-    $("stage-card").style.setProperty("--glow", color);
+    const show = $("show");
+    show.style.setProperty("--glow", color);
+    show.classList.add("on");
+    sc.clearRect(0, 0, W, H);
 
-    const sc = $("showcase");
-    sc.innerHTML = "";
-    sc.appendChild(cardEl(item, { info: false }));
-    restartAnim(sc, "enter");
-
-    const stars = $("sc-stars");
+    const name = $("rv-name"), stars = $("rv-stars"), nb = $("rv-new"), hint = $("rv-hint"), scrim = $("show-scrim");
+    name.textContent = item.name;
+    name.className = "rv-name";
     stars.innerHTML = "";
     for (let i = 0; i < item.rarity; i++) {
       const s = document.createElement("span");
       s.textContent = "★";
-      s.style.animationDelay = 0.35 + i * 0.1 + "s";
       stars.appendChild(s);
     }
-    const name = $("sc-name");
-    name.textContent = item.name;
-    replay(name);
-    const nb = $("sc-new");
-    nb.hidden = !isNew;
-    nb.style.display = isNew ? "inline-block" : "none";
-    if (isNew) replay(nb);
-    $("sc-counter").textContent = total > 1 ? `${index + 1} / ${total} · tap to continue` : "tap to continue";
+    nb.className = "rv-new";
+    hint.className = "rv-hint";
+    scrim.className = "show-scrim";
+    const art = artEl(item);
+    art.classList.add("silhouette", "enter");
+    $("art-mount").replaceChildren(art);
 
-    if (item.rarity >= 4) {
-      flash(color);
-      burst(color, item.rarity === 5 ? 120 : 50, innerWidth / 2, innerHeight * 0.4);
+    const finish = () => {
+      art.classList.remove("silhouette");
+      [scrim, name, ...stars.children, hint].forEach((el) => el.classList.add("in"));
+      if (isNew) nb.classList.add("in");
+    };
+    if (skipAll) { finish(); return; }
+
+    // the screen is full of light from the impact; it fades to the silhouette
+    const bloom = $("bloom");
+    bloom.style.background = color;
+    restartAnim(bloom, "out");
+    flash("#ffffff");
+    Sfx.hum();
+
+    // silhouette holds for 2 seconds, then resolves into the real art
+    if (await wait(2000)) return finish();
+    art.classList.remove("silhouette", "enter");
+    art.classList.add("breathe");
+    flash(color);
+    Sfx.resolve();
+    const box = $("art-mount").getBoundingClientRect();
+    const ax = box.left + box.width / 2, ay = box.top + box.height / 2;
+    burst(color, 50, ax, ay, { speed: 0.8 });
+
+    // stars pop up around the character
+    if (await wait(1000)) return finish();
+    Sfx.pop();
+    burst(color, 30 + item.rarity * 12, ax, ay, { star: true, ring: box.width * 0.45, speed: 0.6 });
+
+    // name resolves middle-left
+    if (await wait(450)) return finish();
+    scrim.classList.add("in");
+    name.classList.add("in");
+
+    // then the stars ding in one at a time beneath it
+    if (await wait(850)) return finish();
+    for (const s of stars.children) {
+      s.classList.add("in");
+      Sfx.ding([...stars.children].indexOf(s));
+      const r = s.getBoundingClientRect();
+      burst(color, 8, r.left + r.width / 2, r.top + r.height / 2, { star: true, speed: 0.4 });
+      if (await wait(340)) return finish();
     }
+    if (isNew) nb.classList.add("in");
+    hint.classList.add("in");
   }
 
-  async function showSummary(results, newFlags) {
-    stage("summary");
-    const grid = $("summary-grid");
-    grid.innerHTML = "";
-    grid.classList.toggle("one", results.length === 1);
-    const order = results.map((item, i) => ({ item, isNew: newFlags[i] }))
-      .sort((a, b) => b.item.rarity - a.item.rarity);
-    order.forEach(({ item, isNew }, i) => {
-      const c = cardEl(item, { isNew });
-      c.style.animationDelay = i * 0.06 + "s";
-      grid.appendChild(c);
-    });
-    await new Promise((resolve) => {
-      $("summary-done").onclick = (e) => { e.stopPropagation(); resolve(); };
-    });
-  }
-
-  // Cards swoop down into the Collection tab, then the tab pulses.
+  // The art swoops down into the Collection tab, then the tab pulses.
   async function flyToCollection() {
     const target = $("collection-tab").getBoundingClientRect();
-    const tx = target.left + target.width / 2;
-    const ty = target.top + target.height / 2;
-    const cards = [...$("summary-grid").children];
+    const mount = $("art-mount");
+    const r = mount.getBoundingClientRect();
     overlay.classList.add("fading");
-
-    const anims = cards.map((card, i) => {
-      const r = card.getBoundingClientRect();
-      const clone = card.cloneNode(true);
-      clone.classList.add("flyer");
-      Object.assign(clone.style, {
-        left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px",
-        opacity: 1, animation: "none",
-      });
-      document.body.appendChild(clone);
-      card.style.visibility = "hidden";
-      const dx = tx - (r.left + r.width / 2);
-      const dy = ty - (r.top + r.height / 2);
-      const a = clone.animate(
-        [
-          { transform: "translate(0,0) scale(1)", opacity: 1 },
-          { transform: `translate(${dx * 0.3}px, ${dy * 0.15 - 40}px) scale(0.8)`, opacity: 1, offset: 0.35 },
-          { transform: `translate(${dx}px, ${dy}px) scale(0.12)`, opacity: 0.2 },
-        ],
-        { duration: 750, delay: i * 45, easing: "cubic-bezier(.55,0,.75,.9)", fill: "forwards" }
-      );
-      return a.finished.then(() => clone.remove());
-    });
-    await Promise.all(anims);
+    const clone = mount.cloneNode(true);
+    clone.classList.add("flyer");
+    clone.style.setProperty("--glow", $("show").style.getPropertyValue("--glow"));
+    Object.assign(clone.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", marginLeft: 0 });
+    document.body.appendChild(clone);
+    mount.style.visibility = "hidden";
+    const dx = target.left + target.width / 2 - (r.left + r.width / 2);
+    const dy = target.top + target.height / 2 - (r.top + r.height / 2);
+    const a = clone.animate(
+      [
+        { transform: "translate(0,0) scale(1)", opacity: 1 },
+        { transform: `translate(${dx * 0.3}px, ${dy * 0.15 - 40}px) scale(0.6)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.06)`, opacity: 0.2 },
+      ],
+      { duration: 750, easing: "cubic-bezier(.55,0,.75,.9)", fill: "forwards" }
+    );
+    await a.finished;
+    clone.remove();
+    mount.style.visibility = "";
   }
 
   async function doPull(count) {
+    Sfx.unlock(); // inside the tap, so iOS lets sound play
     const ownedBefore = { ...state.owned };
     const results = G.pull(B, state, count);
     if (!results) return;
@@ -362,7 +830,6 @@
       return isNew;
     });
     freshNames = new Set(results.map((r) => r.name));
-    const best = Math.max(...results.map((r) => r.rarity));
 
     skipAll = false;
     overlay.classList.remove("fading");
@@ -370,30 +837,32 @@
     $("skip").hidden = false;
     sizeCanvas();
 
-    await playCapsule(best);
-    for (let i = 0; i < results.length && !skipAll; i++) {
-      showItem(results[i], i, results.length, newFlags[i]);
-      await wait(250); // ignore accidental double taps
-      if (!skipAll) await waitTap();
+    for (let i = 0; i < results.length; i++) {
+      $("show").classList.remove("on");
+      await playScene(results[i].rarity);
+      await revealItem(results[i], newFlags[i]);
+      $("skip").hidden = true;
+      await wait(300); // ignore accidental double taps
+      await waitTap();
+      if (i < results.length - 1) $("skip").hidden = false;
     }
-    $("skip").hidden = true;
-    await showSummary(results, newFlags);
     render();
     await flyToCollection();
 
     overlay.hidden = true;
+    $("show").classList.remove("on");
+    cancelAnimationFrame(sceneRaf);
     particles = [];
     render();
     const newCount = newFlags.filter(Boolean).length;
     const badge = $("tab-badge");
-    badge.textContent = newCount ? "+" + newCount : "+" + results.length;
+    badge.textContent = "+" + (newCount || results.length);
     badge.hidden = false;
     restartAnim($("collection-tab"), "pulse");
   }
 
   // ---------- Wiring ----------
   $("pull1").onclick = () => doPull(1);
-  $("pull10").onclick = () => doPull(10);
   $("daily").onclick = () => {
     if (state.lastDaily === today()) return;
     state.lastDaily = today();
@@ -410,6 +879,24 @@
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   addEventListener("resize", () => { if (!overlay.hidden) sizeCanvas(); });
 
+  // Debug: open the page with #test5 / #test4 / #test3 to replay the animation for that rarity.
+  addEventListener("hashchange", maybeTest);
+  function maybeTest() {
+    const m = location.hash.match(/^#test([345])$/);
+    if (!m) return;
+    const item = B.items.find((i) => i.rarity === +m[1]);
+    history.replaceState(null, "", location.pathname);
+    skipAll = false;
+    overlay.classList.remove("fading");
+    overlay.hidden = false;
+    $("skip").hidden = false;
+    sizeCanvas();
+    $("show").classList.remove("on");
+    playScene(item.rarity).then(() => revealItem(item, false)).then(() => { $("skip").hidden = true; return waitTap(); })
+      .then(() => { overlay.hidden = true; $("show").classList.remove("on"); });
+  }
+
   renderBannerArt();
   render();
+  maybeTest();
 })();

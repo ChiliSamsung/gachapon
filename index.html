@@ -16,7 +16,10 @@
 <body>
   <header class="top">
     <h1 id="banner-name">Gachapon</h1>
-    <div class="currency"><span class="gem">✦</span> <span id="currency">0</span></div>
+    <div class="top-right">
+      <button id="mute" class="icon-btn" aria-label="Toggle sound">🔊</button>
+      <div class="currency"><span class="gem">✦</span> <span id="currency">0</span></div>
+    </div>
   </header>
 
   <main>
@@ -28,8 +31,7 @@
         <div id="guarantee" class="guarantee" hidden>Next 5★ is the featured one</div>
       </div>
       <div class="pull-buttons">
-        <button id="pull1" class="pull">Pull ×1<small id="cost1"></small></button>
-        <button id="pull10" class="pull big">Pull ×10<small id="cost10"></small></button>
+        <button id="pull1" class="pull big">Wish<small id="cost1"></small></button>
       </div>
       <button id="daily" class="secondary">Claim daily</button>
       <p class="rates" id="rates"></p>
@@ -54,27 +56,19 @@
   </nav>
 
   <div id="reveal" class="reveal" hidden>
-    <div class="stage" id="stage-capsule">
-      <div class="rays" id="rays"></div>
-      <div class="capsule-wrap">
-        <div class="capsule" id="capsule"><div class="cap-top"></div><div class="cap-bottom"></div></div>
+    <canvas id="scene"></canvas>
+    <div class="show" id="show">
+      <div class="show-bg"></div>
+      <div class="show-scrim" id="show-scrim"></div>
+      <div class="art-mount" id="art-mount"></div>
+      <div class="nameplate">
+        <div class="rv-name" id="rv-name"></div>
+        <div class="rv-stars" id="rv-stars"></div>
+        <div class="rv-new" id="rv-new">NEW</div>
       </div>
+      <div class="rv-hint" id="rv-hint">Tap to continue</div>
     </div>
-    <div class="stage" id="stage-card">
-      <div class="showcase-glow"></div>
-      <div class="showcase" id="showcase"></div>
-      <div class="showcase-info">
-        <div class="showcase-stars" id="sc-stars"></div>
-        <div class="showcase-name" id="sc-name"></div>
-        <div class="showcase-new" id="sc-new" hidden>NEW</div>
-      </div>
-      <div class="counter" id="sc-counter"></div>
-    </div>
-    <div class="stage" id="stage-summary">
-      <h2>Results</h2>
-      <div class="summary-grid" id="summary-grid"></div>
-      <button class="pull big" id="summary-done">Add to collection</button>
-    </div>
+    <div class="bloom" id="bloom"></div>
     <canvas id="fx"></canvas>
     <div class="flash" id="flash"></div>
     <button class="skip" id="skip">Skip ›</button>

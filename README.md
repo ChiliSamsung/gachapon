@@ -6,12 +6,16 @@ feel like an app. Progress is saved on each person's own device.
 
 ## Features
 
-- Single and ×10 pulls with 5★ / 4★ / 3★ rates
+- Single pulls with 5★ / 4★ / 3★ rates
 - Pity: soft pity from pull 74, guaranteed 5★ by 90, guaranteed 4★ every 10
 - 50/50 on the featured 5★ (lose it and the next 5★ is guaranteed featured)
-- Pull animation: a capsule drops, wobbles, shifts color to tease rarity, and bursts open
-- Each result slides and fades in with its artwork, then a results grid
+- Pull animation: blue sky opens, clouds spiral into a ring in the top left, and a star drops through it.
+  Cut to the meteor streaking over the horizon, glowing brighter and shifting blue → purple → gold to
+  tease the rarity. It plunges, then streaks down at the camera and fills the screen. The item appears as
+  a glowing silhouette for 2 seconds, resolves into its art, stars burst around it, and the name and
+  stars ding in on the middle left. All sound is synthesized (🔊 button mutes it).
 - Results fly into the Collection tab; new items are highlighted
+- Preview a rarity's animation without spending currency: open the page with `#test5`, `#test4` or `#test3`
 - Daily currency claim, pull history, reset
 
 ## Adding your artwork
@@ -20,6 +24,7 @@ feel like an app. Progress is saved on each person's own device.
 2. Edit `banner.js`: set each item's `image` to `"art/your-file.png"`, rename items, change rarities,
    and set `featured: true` on the rate-up 5★.
 3. Items with no image get a placeholder card.
+4. Transparent-background PNGs look best: the reveal shows the art's outline as a glowing silhouette first.
 
 ## Running locally
 
