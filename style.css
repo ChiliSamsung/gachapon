@@ -240,12 +240,16 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 }
 .rv-name {
   font-size: clamp(28px, 8vw, 46px); font-weight: 800; line-height: 1.1; opacity: 0;
+  letter-spacing: 0.5px; transform-origin: left center;
   text-shadow: 0 2px 18px rgba(0,0,0,0.8);
 }
 .rv-name.in { animation: nameIn 0.9s ease-out forwards; }
+/* The "spread out, then settle" look is a horizontal stretch, not letter-spacing:
+   transforms don't change layout, so a long name keeps its final line breaks the
+   whole time instead of wrapping onto an extra line mid-animation. */
 @keyframes nameIn {
-  from { opacity: 0; transform: translateX(-24px); letter-spacing: 8px; filter: blur(8px); }
-  to { opacity: 1; transform: none; letter-spacing: 0.5px; filter: none; }
+  from { opacity: 0; transform: translateX(-24px) scaleX(1.25); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
 }
 .rv-stars { height: 40px; margin-top: 8px; white-space: nowrap; }
 .rv-stars span {
