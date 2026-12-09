@@ -35,13 +35,27 @@
     const n4 = state.pity4 + 1;
     let rarity;
 
-    if (rng() < chance5(banner, n5)) rarity = 5;
+    // Hidden kindness, not shown in the advertised rates: once the player owns some
+    // of the 5★s but not all, the next 5★ is always one they're missing. To keep that
+    // second one from coming too easily, no 5★ can drop until more than
+    // pity.minGapToNext5 pulls have passed since the last one.
+    const fives = banner.items.filter((i) => i.rarity === 5);
+    const missing = fives.filter((i) => !state.owned[i.name]);
+    const partial = missing.length > 0 && missing.length < fives.length;
+    const blocked = partial && n5 <= (banner.pity.minGapToNext5 || 0);
+
+    if (!blocked && rng() < chance5(banner, n5)) rarity = 5;
     else if (n4 >= banner.pity.hard4 || rng() < banner.rates[4]) rarity = 4;
     else rarity = 3;
 
     const pool = banner.items.filter((i) => i.rarity === rarity);
     let item;
-    if (rarity === 5) {
+    if (rarity === 5 && partial) {
+      item = pick(missing, rng);
+      state.guaranteed = false;
+      state.pity5 = 0;
+      state.pity4 = 0;
+    } else if (rarity === 5) {
       const featured = pool.filter((i) => i.featured);
       const standard = pool.filter((i) => !i.featured);
       const winFeatured =

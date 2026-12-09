@@ -24,6 +24,9 @@ window.BANNER = {
     hard5: 90,      // a 5★ is guaranteed by this pull
     hard4: 10,      // a 4★ or better is guaranteed every 10 pulls
     featuredChance: 0.5, // chance a 5★ is the featured one (losing guarantees the next)
+    // Hidden (not shown in the rates): after the first 5★, the next one is always a
+    // 5★ the player is still missing, and it can't drop within this many pulls.
+    minGapToNext5: 30,
   },
 
   // fit: leave out for cut-out art with a transparent background (shown whole,
