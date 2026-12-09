@@ -922,8 +922,8 @@
   function showResults(results, newFlags) {
     const grid = $("results-grid");
     grid.innerHTML = "";
+    // same order as the one-by-one reveals, so the 4★/5★ stay spread out here too
     results.map((item, i) => ({ item, isNew: newFlags[i] }))
-      .sort((a, b) => b.item.rarity - a.item.rarity)
       .forEach(({ item, isNew }, i) => {
         const c = cardEl(item, { isNew });
         c.style.animationDelay = i * 0.06 + "s";
@@ -1047,6 +1047,17 @@
       out[pos] = item;
       prev = pos;
     });
+    // the summary grid is 5 wide: don't let a highlight sit straight under another
+    const COLS = 5;
+    for (let p = COLS; p < n; p++) {
+      if (!out[p] || !out[p - COLS]) continue;
+      // shift it one slot left or right, if that spot has no highlight above or beside it
+      for (const q of [p + 1, p - 1]) {
+        const sameRow = q >= COLS && q < n && Math.floor(q / COLS) === Math.floor(p / COLS);
+        const beside = [q - 1, q + 1].filter((x) => x !== p).some((x) => out[x]);
+        if (sameRow && !out[q] && !out[q - COLS] && !beside) { out[q] = out[p]; out[p] = null; break; }
+      }
+    }
     return out.map((slot) => slot || lo.shift());
   }
 
