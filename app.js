@@ -82,6 +82,8 @@
     $("guarantee").hidden = !state.guaranteed;
     $("cost1").textContent = "✦ " + B.pullCost;
     $("pull1").disabled = state.currency < B.pullCost;
+    $("cost10").textContent = "✦ " + B.pullCost * 10;
+    $("pull10").disabled = state.currency < B.pullCost * 10;
     const claimed = state.lastDaily === today();
     $("daily").disabled = claimed;
     $("daily").textContent = claimed ? "Daily claimed — come back tomorrow" : "Claim daily +" + B.dailyBonus + " ✦";
@@ -719,7 +721,10 @@
     return art;
   }
 
-  async function revealItem(item, isNew) {
+  // opts.index / opts.total are set during a ×10: shorter holds, a counter, and 3★ shown as a card.
+  async function revealItem(item, isNew, opts = {}) {
+    const multi = opts.total > 1;
+    const asCard = multi && item.rarity === 3;
     const color = RARITY_COLOR[item.rarity];
     const show = $("show");
     show.style.setProperty("--glow", color);
@@ -738,8 +743,9 @@
     nb.className = "rv-new";
     hint.className = "rv-hint";
     scrim.className = "show-scrim";
+    $("rv-counter").textContent = multi ? `${opts.index + 1} / ${opts.total}` : "";
     const art = artEl(item);
-    art.classList.add("silhouette", "enter");
+    art.classList.add(asCard ? "card-frame" : "silhouette", "enter");
     $("art-mount").replaceChildren(art);
 
     const finish = () => {
@@ -754,10 +760,27 @@
     bloom.style.background = color;
     restartAnim(bloom, "out");
     flash("#ffffff");
+    if (asCard) {
+      // weapon card: no silhouette, it just lands, then name and stars
+      Sfx.pop();
+      if (await wait(500)) return finish();
+      scrim.classList.add("in");
+      name.classList.add("in");
+      if (await wait(350)) return finish();
+      for (const [i, s] of [...stars.children].entries()) {
+        s.classList.add("in");
+        Sfx.ding(i);
+        if (await wait(180)) return finish();
+      }
+      if (isNew) nb.classList.add("in");
+      hint.classList.add("in");
+      return;
+    }
     Sfx.hum();
 
-    // silhouette holds for 2 seconds, then resolves into the real art
-    if (await wait(2000)) return finish();
+    // silhouette holds (2s for a single pull, shorter between ×10 items), then resolves
+    const hold = multi ? (item.rarity === 5 ? 1400 : 900) : 2000;
+    if (await wait(hold)) return finish();
     art.classList.remove("silhouette", "enter");
     art.classList.add("breathe");
     flash(color);
@@ -767,53 +790,112 @@
     burst(color, 50, ax, ay, { speed: 0.8 });
 
     // stars pop up around the character
-    if (await wait(1000)) return finish();
+    if (await wait(multi ? 600 : 1000)) return finish();
     Sfx.pop();
     burst(color, 30 + item.rarity * 12, ax, ay, { star: true, ring: box.width * 0.45, speed: 0.6 });
 
     // name resolves middle-left
-    if (await wait(450)) return finish();
+    if (await wait(multi ? 300 : 450)) return finish();
     scrim.classList.add("in");
     name.classList.add("in");
 
     // then the stars ding in one at a time beneath it
-    if (await wait(850)) return finish();
+    if (await wait(multi ? 550 : 850)) return finish();
     for (const s of stars.children) {
       s.classList.add("in");
       Sfx.ding([...stars.children].indexOf(s));
       const r = s.getBoundingClientRect();
       burst(color, 8, r.left + r.width / 2, r.top + r.height / 2, { star: true, speed: 0.4 });
-      if (await wait(340)) return finish();
+      if (await wait(multi ? 240 : 340)) return finish();
     }
     if (isNew) nb.classList.add("in");
     hint.classList.add("in");
   }
 
-  // The art swoops down into the Collection tab, then the tab pulses.
-  async function flyToCollection() {
+  // ×10 summary: all results in a grid, best first.
+  function showResults(results, newFlags) {
+    const grid = $("results-grid");
+    grid.innerHTML = "";
+    results.map((item, i) => ({ item, isNew: newFlags[i] }))
+      .sort((a, b) => b.item.rarity - a.item.rarity)
+      .forEach(({ item, isNew }, i) => {
+        const c = cardEl(item, { isNew });
+        c.style.animationDelay = i * 0.06 + "s";
+        grid.appendChild(c);
+      });
+    $("show").classList.remove("on");
+    $("results").classList.add("on");
+    return new Promise((resolve) => {
+      $("results-done").onclick = (e) => { e.stopPropagation(); resolve(); };
+    });
+  }
+
+  // Elements swoop down into the Collection tab.
+  async function flyToCollection(els) {
     const target = $("collection-tab").getBoundingClientRect();
-    const mount = $("art-mount");
-    const r = mount.getBoundingClientRect();
+    const tx = target.left + target.width / 2, ty = target.top + target.height / 2;
     overlay.classList.add("fading");
-    const clone = mount.cloneNode(true);
-    clone.classList.add("flyer");
-    clone.style.setProperty("--glow", $("show").style.getPropertyValue("--glow"));
-    Object.assign(clone.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", marginLeft: 0 });
-    document.body.appendChild(clone);
-    mount.style.visibility = "hidden";
-    const dx = target.left + target.width / 2 - (r.left + r.width / 2);
-    const dy = target.top + target.height / 2 - (r.top + r.height / 2);
-    const a = clone.animate(
-      [
-        { transform: "translate(0,0) scale(1)", opacity: 1 },
-        { transform: `translate(${dx * 0.3}px, ${dy * 0.15 - 40}px) scale(0.6)`, opacity: 1, offset: 0.35 },
-        { transform: `translate(${dx}px, ${dy}px) scale(0.06)`, opacity: 0.2 },
-      ],
-      { duration: 750, easing: "cubic-bezier(.55,0,.75,.9)", fill: "forwards" }
-    );
-    await a.finished;
-    clone.remove();
-    mount.style.visibility = "";
+    const glow = $("show").style.getPropertyValue("--glow");
+    await Promise.all(els.map((el, i) => {
+      const r = el.getBoundingClientRect();
+      const clone = el.cloneNode(true);
+      clone.classList.add("flyer");
+      clone.style.setProperty("--glow", glow);
+      Object.assign(clone.style, {
+        left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px",
+        marginLeft: 0, opacity: 1, animation: "none",
+      });
+      document.body.appendChild(clone);
+      el.style.visibility = "hidden";
+      const dx = tx - (r.left + r.width / 2), dy = ty - (r.top + r.height / 2);
+      return clone.animate(
+        [
+          { transform: "translate(0,0) scale(1)", opacity: 1 },
+          { transform: `translate(${dx * 0.3}px, ${dy * 0.15 - 40}px) scale(0.6)`, opacity: 1, offset: 0.35 },
+          { transform: `translate(${dx}px, ${dy}px) scale(0.06)`, opacity: 0.2 },
+        ],
+        { duration: 750, delay: i * 45, easing: "cubic-bezier(.55,0,.75,.9)", fill: "forwards" }
+      ).finished.then(() => { clone.remove(); el.style.visibility = ""; });
+    }));
+  }
+
+  // One shooting-star cinematic for the best rarity, then each item in turn.
+  // ×1: tap closes. ×10: tap finishes the current reveal, tap again for the next;
+  // "Skip all" (or finishing the last one) goes to the summary grid.
+  async function runReveal(results, newFlags) {
+    const multi = results.length > 1;
+    const best = Math.max(...results.map((r) => r.rarity));
+    skipAll = false;
+    overlay.classList.remove("fading");
+    overlay.hidden = false;
+    $("results").classList.remove("on");
+    $("show").classList.remove("on");
+    $("skip").textContent = multi ? "Skip all ›" : "Skip ›";
+    $("skip").hidden = false;
+    sizeCanvas();
+
+    await playScene(best);
+    for (let i = 0; i < results.length && !skipAll; i++) {
+      await revealItem(results[i], newFlags[i], { index: i, total: results.length });
+      if (!multi) $("skip").hidden = true;
+      if (skipAll) break;
+      await wait(250); // ignore accidental double taps
+      if (!skipAll) await waitTap();
+    }
+    $("skip").hidden = true;
+    Sfx.stopAll();
+    render();
+    if (multi) {
+      await showResults(results, newFlags);
+      await flyToCollection([...$("results-grid").children]);
+    } else {
+      await flyToCollection([$("art-mount")]);
+    }
+    overlay.hidden = true;
+    $("show").classList.remove("on");
+    $("results").classList.remove("on");
+    cancelAnimationFrame(sceneRaf);
+    particles = [];
   }
 
   async function doPull(count) {
@@ -831,28 +913,7 @@
     });
     freshNames = new Set(results.map((r) => r.name));
 
-    skipAll = false;
-    overlay.classList.remove("fading");
-    overlay.hidden = false;
-    $("skip").hidden = false;
-    sizeCanvas();
-
-    for (let i = 0; i < results.length; i++) {
-      $("show").classList.remove("on");
-      await playScene(results[i].rarity);
-      await revealItem(results[i], newFlags[i]);
-      $("skip").hidden = true;
-      await wait(300); // ignore accidental double taps
-      await waitTap();
-      if (i < results.length - 1) $("skip").hidden = false;
-    }
-    render();
-    await flyToCollection();
-
-    overlay.hidden = true;
-    $("show").classList.remove("on");
-    cancelAnimationFrame(sceneRaf);
-    particles = [];
+    await runReveal(results, newFlags);
     render();
     const newCount = newFlags.filter(Boolean).length;
     const badge = $("tab-badge");
@@ -863,6 +924,7 @@
 
   // ---------- Wiring ----------
   $("pull1").onclick = () => doPull(1);
+  $("pull10").onclick = () => doPull(10);
   $("daily").onclick = () => {
     if (state.lastDaily === today()) return;
     state.lastDaily = today();
@@ -879,21 +941,22 @@
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   addEventListener("resize", () => { if (!overlay.hidden) sizeCanvas(); });
 
-  // Debug: open the page with #test5 / #test4 / #test3 to replay the animation for that rarity.
+  // Preview without spending: #test5 / #test4 / #test3 replays one rarity,
+  // #test10 plays a ×10 with one 5★, two 4★ and seven 3★. Nothing is saved.
   addEventListener("hashchange", maybeTest);
   function maybeTest() {
-    const m = location.hash.match(/^#test([345])$/);
+    const m = location.hash.match(/^#test(10|[345])$/);
     if (!m) return;
-    const item = B.items.find((i) => i.rarity === +m[1]);
-    history.replaceState(null, "", location.pathname);
-    skipAll = false;
-    overlay.classList.remove("fading");
-    overlay.hidden = false;
-    $("skip").hidden = false;
-    sizeCanvas();
-    $("show").classList.remove("on");
-    playScene(item.rarity).then(() => revealItem(item, false)).then(() => { $("skip").hidden = true; return waitTap(); })
-      .then(() => { overlay.hidden = true; $("show").classList.remove("on"); });
+    history.replaceState(null, "", location.pathname + location.search);
+    const of = (r) => B.items.filter((i) => i.rarity === r);
+    const pickR = (r) => { const l = of(r); return l[Math.floor(Math.random() * l.length)]; };
+    let results;
+    if (m[1] === "10") {
+      results = [5, 4, 4, 3, 3, 3, 3, 3, 3, 3].map(pickR).sort(() => Math.random() - 0.5);
+    } else {
+      results = [pickR(+m[1])];
+    }
+    runReveal(results, results.map(() => false));
   }
 
   renderBannerArt();
