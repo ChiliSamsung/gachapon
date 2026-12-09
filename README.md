@@ -19,7 +19,7 @@ feel like an app. Progress is saved on each person's own device.
   reveal, again for the next; **Skip all** jumps straight to the results grid.
 - Results fly into the Collection tab; new items are highlighted
 - Preview a rarity's animation without spending currency: open the page with `#test5`, `#test4`, `#test3`, or `#test10` for a sample ×10
-- Daily currency claim, pull history, reset
+- Tap the ✦ currency pill for +1000 any time; daily claim; reset (bottom of Collection)
 
 ## Adding your artwork
 

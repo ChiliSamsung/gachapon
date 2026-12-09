@@ -36,6 +36,16 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .gem { color: #8fd3ff; }
+.currency { position: relative; }
+.currency .plus { color: #8fd3ff; font-weight: 800; margin-left: 2px; }
+.currency:active { transform: scale(0.95); }
+.currency.bump { animation: bump 0.35s ease-out; }
+@keyframes bump { 40% { transform: scale(1.12); } }
+.gain {
+  position: absolute; right: 8px; top: 100%; color: #8fd3ff; font-weight: 800; font-size: 14px;
+  pointer-events: none; animation: gain 0.9s ease-out forwards;
+}
+@keyframes gain { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(18px); } }
 
 main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 .tab { display: none; max-width: 520px; margin: 0 auto; }
@@ -109,14 +119,6 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
 .summary { color: var(--muted); text-align: center; }
 
-.history { list-style: none; padding: 0; margin: 0; }
-.history li {
-  display: flex; justify-content: space-between; padding: 8px 4px;
-  border-bottom: 1px solid #241c44; font-size: 14px;
-}
-.history .r4 { color: var(--r4); }
-.history .r5 { color: var(--r5); font-weight: 700; }
-.history time { color: var(--muted); font-size: 12px; }
 
 .tabs {
   display: flex; background: rgba(15, 11, 30, 0.95); border-top: 1px solid #241c44;

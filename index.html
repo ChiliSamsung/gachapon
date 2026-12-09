@@ -18,7 +18,7 @@
     <h1 id="banner-name">Gachapon</h1>
     <div class="top-right">
       <button id="mute" class="icon-btn" aria-label="Toggle sound">🔊</button>
-      <div class="currency"><span class="gem">✦</span> <span id="currency">0</span></div>
+      <button id="add-currency" class="currency" aria-label="Add 1000 currency"><span class="gem">✦</span> <span id="currency">0</span> <span class="plus">+</span></button>
     </div>
   </header>
 
@@ -41,11 +41,6 @@
     <section id="tab-collection" class="tab">
       <p class="summary" id="collection-summary"></p>
       <div class="grid" id="collection"></div>
-    </section>
-
-    <section id="tab-history" class="tab">
-      <p class="summary" id="history-summary"></p>
-      <ol class="history" id="history"></ol>
       <button id="reset" class="danger">Reset all progress</button>
     </section>
   </main>
@@ -53,7 +48,6 @@
   <nav class="tabs">
     <button data-tab="banner" class="active">Wish</button>
     <button data-tab="collection" id="collection-tab">Collection<span class="tab-badge" id="tab-badge" hidden></span></button>
-    <button data-tab="history">History</button>
   </nav>
 
   <div id="reveal" class="reveal" hidden>

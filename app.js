@@ -1,4 +1,4 @@
-// UI: banner screen, the pull reveal sequence, collection, and history.
+// UI: banner screen, the pull reveal sequence and collection.
 
 (function () {
   const B = window.BANNER;
@@ -88,7 +88,6 @@
     $("daily").disabled = claimed;
     $("daily").textContent = claimed ? "Daily claimed — come back tomorrow" : "Claim daily +" + B.dailyBonus + " ✦";
     renderCollection();
-    renderHistory();
   }
 
   function renderBannerArt() {
@@ -121,23 +120,6 @@
       grid.appendChild(c);
     }
     $("collection-summary").textContent = `${have} / ${B.items.length} collected`;
-  }
-
-  function renderHistory() {
-    const list = $("history");
-    list.innerHTML = "";
-    for (const h of state.history.slice(0, 100)) {
-      const li = document.createElement("li");
-      const name = document.createElement("span");
-      name.className = "r" + h.rarity;
-      name.textContent = "★".repeat(h.rarity) + " " + h.name;
-      const t = document.createElement("time");
-      t.textContent = new Date(h.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      li.append(name, t);
-      list.appendChild(li);
-    }
-    const fives = state.history.filter((h) => h.rarity === 5).length;
-    $("history-summary").textContent = `${state.totalPulls} total pulls · ${fives} five-stars (last 500 shown in stats)`;
   }
 
   function showTab(name) {
@@ -925,6 +907,22 @@
   // ---------- Wiring ----------
   $("pull1").onclick = () => doPull(1);
   $("pull10").onclick = () => doPull(10);
+  // Tap the currency pill for +1000, so there's always more to pull with.
+  const TOP_UP = 1000;
+  $("add-currency").onclick = () => {
+    Sfx.unlock();
+    state.currency += TOP_UP;
+    save();
+    render();
+    const pill = $("add-currency");
+    restartAnim(pill, "bump");
+    const gain = document.createElement("span");
+    gain.className = "gain";
+    gain.textContent = "+" + TOP_UP.toLocaleString();
+    pill.appendChild(gain);
+    gain.addEventListener("animationend", () => gain.remove());
+    Sfx.ding(2);
+  };
   $("daily").onclick = () => {
     if (state.lastDaily === today()) return;
     state.lastDaily = today();
