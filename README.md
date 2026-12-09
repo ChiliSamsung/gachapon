@@ -18,16 +18,20 @@ feel like an app. Progress is saved on each person's own device.
   turn (4★/5★ with a shorter silhouette, 3★ as a framed card) with a 1/10 counter. Tap once to finish a
   reveal, again for the next; **Skip all** jumps straight to the results grid.
 - Results fly into the Collection tab; new items are highlighted
+- Debug menu: hold the banner title for 2 seconds to replay the pull for any item, or a sample ×10
+  (nothing is spent or saved)
 - Preview a rarity's animation without spending currency: open the page with `#test5`, `#test4`, `#test3`, or `#test10` for a sample ×10
 - Tap the ✦ currency pill for +1000 any time; daily claim; reset (bottom of Collection)
 
 ## Adding your artwork
 
-1. Put image files in `art/` (PNG/JPG/WEBP; portrait 3:4, e.g. 900×1200, looks best).
-2. Edit `banner.js`: set each item's `image` to `"art/your-file.png"`, rename items, change rarities,
+1. Put image files in `art/` (PNG or WEBP). Cut-outs on a transparent background look best: the reveal
+   shows the art's outline as a glowing silhouette before it resolves.
+2. Edit `banner.js`: set each item's `image` to `"art/your-file.webp"`, rename items, change rarities,
    and set `featured: true` on the rate-up 5★.
-3. Items with no image get a placeholder card.
-4. Transparent-background PNGs look best: the reveal shows the art's outline as a glowing silhouette first.
+3. Edge-to-edge art (a texture, a scene with no transparent background) gets `fit: "cover"`: it fills a
+   framed card cropped to the centre and skips the silhouette.
+4. Items with no image get a drawn placeholder.
 
 ## Running locally
 

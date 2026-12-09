@@ -50,6 +50,18 @@
     <button data-tab="collection" id="collection-tab">Collection<span class="tab-badge" id="tab-badge" hidden></span></button>
   </nav>
 
+  <div id="debug" class="debug" hidden>
+    <div class="debug-sheet">
+      <div class="debug-head">
+        <strong>Debug: preview a pull</strong>
+        <button id="debug-close" class="icon-btn" aria-label="Close debug menu">✕</button>
+      </div>
+      <p class="debug-note">Plays the full animation. Nothing is spent or saved.</p>
+      <div class="debug-list" id="debug-list"></div>
+      <button id="debug-ten" class="pull big">Sample ×10<small>1★5 · 2★4 · 7★3, random</small></button>
+    </div>
+  </div>
+
   <div id="reveal" class="reveal" hidden>
     <canvas id="scene"></canvas>
     <div class="show" id="show">

@@ -3,6 +3,7 @@
 // - Put image files in the art/ folder (PNG, JPG, WEBP, or GIF).
 // - Set `image` to the file's path, e.g. "art/aria.png".
 // - Leave `image` empty ("") and a placeholder card is drawn instead.
+// - Cut-out art (transparent PNG/WEBP) looks best: the reveal shows its outline as a silhouette.
 // - `rarity` is 3, 4, or 5 (stars).
 // - Set `featured: true` on a 5★ to make it the rate-up character.
 
@@ -24,20 +25,23 @@ window.BANNER = {
     featuredChance: 0.5, // chance a 5★ is the featured one (losing guarantees the next)
   },
 
+  // fit: leave out for cut-out art with a transparent background (shown whole,
+  // revealed as a glowing silhouette). Use fit: "cover" for edge-to-edge art like
+  // textures: it fills a framed card, cropped to the centre, with no silhouette.
   items: [
-    { name: "Aria of the Dawn", rarity: 5, featured: true, image: "" },
-    { name: "Kael the Ironclad", rarity: 5, image: "" },
-    { name: "Mira Moonsong",     rarity: 5, image: "" },
+    { name: "Ivy Verdanthe, Stonebinder",  rarity: 5, featured: true, image: "art/ivy-wall.webp" },
+    { name: "Venus Dionaea, Lurebloom",    rarity: 5, image: "art/flytrap-ledge.webp" },
 
-    { name: "Pip the Tinkerer",  rarity: 4, image: "" },
-    { name: "Sable",             rarity: 4, image: "" },
-    { name: "Juniper",           rarity: 4, image: "" },
-    { name: "Ryo",               rarity: 4, image: "" },
+    { name: "Little Ivy",                  rarity: 4, image: "art/chibi-ivy.webp" },
+    { name: "Little Venus",                rarity: 4, image: "art/chibi-flytrap.webp" },
+    { name: "Wren Ashby, Wanderer",        rarity: 4, image: "art/green-tee.webp" },
 
-    { name: "Rusty Sword",       rarity: 3, image: "" },
-    { name: "Oak Staff",         rarity: 3, image: "" },
-    { name: "Traveler's Bow",    rarity: 3, image: "" },
-    { name: "Tin Shield",        rarity: 3, image: "" },
-    { name: "Old Lantern",       rarity: 3, image: "" },
+    { name: "Dangling Urn",                rarity: 3, image: "art/hanging-pot.webp" },
+    { name: "Obsidian Haulsteed",          rarity: 3, image: "art/black-truck.webp" },
+    { name: "Slumberforge",                rarity: 3, image: "art/quiet-bed.webp" },
+    { name: "Downbeat Rune",               rarity: 3, image: "art/stone-arrow.webp" },
+    { name: "Ivy Bricks",                  rarity: 3, image: "art/ivy-bricks.webp", fit: "cover" },
+    { name: "Duskstone",                   rarity: 3, image: "art/dark-tiles.webp", fit: "cover" },
+    { name: "Dark Pillar",                 rarity: 3, image: "art/dark-pillar.webp", fit: "cover" },
   ],
 };

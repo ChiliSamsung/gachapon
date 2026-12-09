@@ -37,7 +37,7 @@
   }
   function cardEl(item, opts = {}) {
     const c = document.createElement("div");
-    c.className = "card r" + item.rarity;
+    c.className = "card r" + item.rarity + (item.image && item.fit !== "cover" ? " cutout" : "");
     if (item.image) {
       const img = document.createElement("img");
       img.src = item.image;
@@ -706,7 +706,8 @@
   // opts.index / opts.total are set during a ×10: shorter holds, a counter, and 3★ shown as a card.
   async function revealItem(item, isNew, opts = {}) {
     const multi = opts.total > 1;
-    const asCard = multi && item.rarity === 3;
+    // edge-to-edge art always lands as a framed card; in a ×10, 3★ cut-outs do too
+    const asCard = item.fit === "cover" || (multi && item.rarity === 3);
     const color = RARITY_COLOR[item.rarity];
     const show = $("show");
     show.style.setProperty("--glow", color);
@@ -728,6 +729,7 @@
     $("rv-counter").textContent = multi ? `${opts.index + 1} / ${opts.total}` : "";
     const art = artEl(item);
     art.classList.add(asCard ? "card-frame" : "silhouette", "enter");
+    if (asCard && item.fit !== "cover") art.classList.add("cutout-in-card");
     $("art-mount").replaceChildren(art);
 
     const finish = () => {
@@ -856,11 +858,15 @@
     $("skip").hidden = false;
     sizeCanvas();
 
+    // start loading the art now so it's ready when the cinematic ends
+    results.forEach((r) => { if (r.image) new Image().src = r.image; });
     await playScene(best);
-    for (let i = 0; i < results.length && !skipAll; i++) {
+    for (let i = 0; i < results.length; i++) {
+      if (multi && skipAll) break;
       await revealItem(results[i], newFlags[i], { index: i, total: results.length });
-      if (!multi) $("skip").hidden = true;
-      if (skipAll) break;
+      if (multi && skipAll) break; // "Skip all" → straight to the summary
+      $("skip").hidden = multi && i < results.length - 1 ? false : true;
+      skipAll = false; // a single pull's Skip lands on the finished reveal; wait for a tap
       await wait(250); // ignore accidental double taps
       if (!skipAll) await waitTap();
     }
@@ -956,6 +962,46 @@
     }
     runReveal(results, results.map(() => false));
   }
+
+  // ---------- Debug menu: replay the pull for any item ----------
+  // Open by holding the banner title for 2 seconds.
+  const debugEl = $("debug");
+  function openDebug() {
+    const list = $("debug-list");
+    list.innerHTML = "";
+    [...B.items].sort((a, b) => b.rarity - a.rarity).forEach((item) => {
+      const btn = document.createElement("button");
+      btn.className = "debug-item r" + item.rarity;
+      if (item.image) {
+        const img = document.createElement("img");
+        img.src = item.image; img.alt = "";
+        if (item.fit === "cover") img.style.objectFit = "cover";
+        btn.appendChild(img);
+      } else {
+        const t = document.createElement("span"); t.className = "thumb"; btn.appendChild(t);
+      }
+      const n = document.createElement("span"); n.className = "dn"; n.textContent = item.name;
+      const st = document.createElement("span"); st.className = "ds"; st.textContent = "★".repeat(item.rarity);
+      btn.append(n, st);
+      btn.onclick = () => { Sfx.unlock(); debugEl.hidden = true; runReveal([item], [false]); };
+      list.appendChild(btn);
+    });
+    debugEl.hidden = false;
+  }
+  $("debug-close").onclick = () => { debugEl.hidden = true; };
+  debugEl.addEventListener("click", (e) => { if (e.target === debugEl) debugEl.hidden = true; });
+  $("debug-ten").onclick = () => {
+    Sfx.unlock();
+    debugEl.hidden = true;
+    location.hash = "#test10";
+  };
+  let holdTimer = 0;
+  const title = $("banner-name");
+  const startHold = () => { clearTimeout(holdTimer); holdTimer = setTimeout(openDebug, 2000); };
+  const endHold = () => clearTimeout(holdTimer);
+  title.addEventListener("pointerdown", startHold);
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => title.addEventListener(ev, endHold));
+  title.addEventListener("contextmenu", (e) => e.preventDefault());
 
   renderBannerArt();
   render();
