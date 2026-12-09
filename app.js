@@ -212,7 +212,15 @@
     const live = new Set();
 
     // Must first run inside a tap (iOS only allows audio to start from a gesture).
+    // iPhone Safari mutes Web Audio in Silent mode unless the page says its sound is
+    // media ("playback"), like a video. While the game's own mute is on, go back to
+    // "ambient" so it doesn't pause the player's music for nothing.
+    function setSession() {
+      if (navigator.audioSession) navigator.audioSession.type = muted ? "ambient" : "playback";
+    }
+
     function unlock() {
+      setSession();
       if (!ac) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
@@ -224,7 +232,8 @@
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
-      if (ac.state === "suspended") ac.resume();
+      // "interrupted": iOS paused it (a call, the app went to the background)
+      if (ac.state === "suspended" || ac.state === "interrupted") ac.resume();
     }
     function ok() { return ac && !muted; }
     function track(src) { live.add(src); src.onended = () => live.delete(src); }
@@ -272,6 +281,7 @@
         muted = m;
         try { localStorage.setItem(MUTE_KEY, m ? "1" : "0"); } catch (_) {}
         if (master) master.gain.value = m ? 0 : 0.7;
+        setSession();
       },
       stopAll() { live.forEach((s) => { try { s.stop(); } catch (_) {} }); live.clear(); },
       skyOpen() { noise(1.6, { type: "lowpass", f0: 300, f1: 1400, gain: 0.25, attack: 0.6 }); },
