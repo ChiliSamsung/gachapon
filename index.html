@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f0b1e" />
+  <title>Gachapon</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <h1 id="banner-name">Gachapon</h1>
+    <div class="currency"><span class="gem">✦</span> <span id="currency">0</span></div>
+  </header>
+
+  <main>
+    <section id="tab-banner" class="tab active">
+      <div class="banner-art" id="banner-art"></div>
+      <div class="pity">
+        <div><span class="label">5★ pity</span> <span id="pity5">0</span>/<span id="hard5">90</span></div>
+        <div><span class="label">4★ pity</span> <span id="pity4">0</span>/<span id="hard4">10</span></div>
+        <div id="guarantee" class="guarantee" hidden>Next 5★ is the featured one</div>
+      </div>
+      <div class="pull-buttons">
+        <button id="pull1" class="pull">Pull ×1<small id="cost1"></small></button>
+        <button id="pull10" class="pull big">Pull ×10<small id="cost10"></small></button>
+      </div>
+      <button id="daily" class="secondary">Claim daily</button>
+      <p class="rates" id="rates"></p>
+    </section>
+
+    <section id="tab-collection" class="tab">
+      <p class="summary" id="collection-summary"></p>
+      <div class="grid" id="collection"></div>
+    </section>
+
+    <section id="tab-history" class="tab">
+      <p class="summary" id="history-summary"></p>
+      <ol class="history" id="history"></ol>
+      <button id="reset" class="danger">Reset all progress</button>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-tab="banner" class="active">Wish</button>
+    <button data-tab="collection" id="collection-tab">Collection<span class="tab-badge" id="tab-badge" hidden></span></button>
+    <button data-tab="history">History</button>
+  </nav>
+
+  <div id="reveal" class="reveal" hidden>
+    <div class="stage" id="stage-capsule">
+      <div class="rays" id="rays"></div>
+      <div class="capsule-wrap">
+        <div class="capsule" id="capsule"><div class="cap-top"></div><div class="cap-bottom"></div></div>
+      </div>
+    </div>
+    <div class="stage" id="stage-card">
+      <div class="showcase-glow"></div>
+      <div class="showcase" id="showcase"></div>
+      <div class="showcase-info">
+        <div class="showcase-stars" id="sc-stars"></div>
+        <div class="showcase-name" id="sc-name"></div>
+        <div class="showcase-new" id="sc-new" hidden>NEW</div>
+      </div>
+      <div class="counter" id="sc-counter"></div>
+    </div>
+    <div class="stage" id="stage-summary">
+      <h2>Results</h2>
+      <div class="summary-grid" id="summary-grid"></div>
+      <button class="pull big" id="summary-done">Add to collection</button>
+    </div>
+    <canvas id="fx"></canvas>
+    <div class="flash" id="flash"></div>
+    <button class="skip" id="skip">Skip ›</button>
+  </div>
+
+  <script src="banner.js"></script>
+  <script src="gacha.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

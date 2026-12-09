@@ -1,0 +1,10 @@
+{
+  "name": "Gachapon",
+  "short_name": "Gachapon",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f0b1e",
+  "theme_color": "#0f0b1e",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
