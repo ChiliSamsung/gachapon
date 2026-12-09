@@ -20,6 +20,8 @@ feel like an app. Progress is saved on each person's own device.
   turn (4★/5★ with a shorter silhouette, 3★ as a framed card) with a 1/10 counter. Tap once to finish a
   reveal, again for the next; **Skip all** jumps ahead, but every 4★/5★ not yet seen still gets the meteor's
   final plunge at the camera (purple, or purple → gold) and its reveal, one tap at a time, before the results grid.
+- Main screen: a tappable stack of the rate-up 5★ cards (tap to swap). Each stays a mystery
+  (silhouette, drifting smudges, "???") until pulled, then shows the full portrait
 - Results fly into the Collection tab; new items are highlighted
 - Debug menu: hold the banner title for 2 seconds to replay the pull for any item, or a sample ×10
   (nothing is spent or saved)

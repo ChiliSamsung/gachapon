@@ -31,7 +31,7 @@ window.BANNER = {
   // textures: it fills a framed card, cropped to the centre, with no silhouette.
   items: [
     { name: "Ivy Verdanthe, Stonebinder",  rarity: 5, featured: true, image: "art/ivy-wall.webp" },
-    { name: "Venus Dionaea, Lurebloom",    rarity: 5, image: "art/flytrap-ledge.webp" },
+    { name: "Venus Dionaea, Lurebloom",    rarity: 5, featured: true, image: "art/flytrap-ledge.webp" },
 
     { name: "Little Ivy",                  rarity: 4, image: "art/chibi-ivy.webp" },
     { name: "Little Venus",                rarity: 4, image: "art/chibi-flytrap.webp" },

@@ -88,27 +88,29 @@
     $("daily").disabled = claimed;
     $("daily").textContent = claimed ? "Daily claimed — come back tomorrow" : "Claim daily +" + B.dailyBonus + " ✦";
     renderCollection();
-    const featured = B.items.find((i) => i.featured);
-    if (featured && bannerShown !== null && bannerShown !== !!state.owned[featured.name]) renderBannerArt();
+    if (bannerKey !== null && bannerKey !== ownedKey()) renderBannerArt();
   }
 
-  let bannerShown = null; // whether the rate-up card currently shows the unlocked portrait
-  function renderBannerArt() {
-    const featured = B.items.find((i) => i.featured) || B.items.find((i) => i.rarity === 5) || B.items[0];
-    const art = $("banner-art");
-    art.innerHTML = "";
-    const unlocked = !!state.owned[featured.name];
-    bannerShown = unlocked;
-    if (unlocked) {
-      // once she's been pulled, the mystery is over: her full portrait and name
-      art.appendChild(cardEl(featured));
+  // Main-screen card stack: the 5★ characters, featured first. Each is a mystery
+  // (silhouette under drifting black smudges, "???") until owned, then shows her full
+  // portrait. Tap the stack to flick the front card to the back.
+  let bannerKey = null; // which 5★s were owned when the stack was built
+  let bannerFront = 0;  // index (in stackItems) of the card in front
+  const stackItems = () => {
+    const fives = B.items.filter((i) => i.rarity === 5);
+    return fives.length ? [...fives.filter((i) => i.featured), ...fives.filter((i) => !i.featured)] : [B.items[0]];
+  };
+  const ownedKey = () => stackItems().map((i) => (state.owned[i.name] ? 1 : 0)).join("");
+
+  function bannerCard(item) {
+    let card;
+    if (state.owned[item.name]) {
+      card = cardEl(item);
     } else {
-      // The rate-up card keeps the featured character a mystery: a glowing silhouette
-      // half-hidden behind drifting black clouds, and "???" for the name.
-      // Only this card is obscured; the pull reveal shows the real art.
-      const card = cardEl({ ...featured, name: "???" });
+      // only this card is obscured; the pull reveal shows the real art
+      card = cardEl({ ...item, name: "???" });
       card.classList.add("mystery");
-      card.querySelector("img")?.setAttribute("alt", "Mystery featured character");
+      card.querySelector("img")?.setAttribute("alt", "Mystery 5-star character");
       const smoke = document.createElement("div");
       smoke.className = "smoke";
       // cloud centres (in % of the card) spread over where the figure sits, jittered each visit
@@ -127,14 +129,38 @@
         smoke.appendChild(puff);
       }
       card.insertBefore(smoke, card.querySelector(".info"));
-      art.appendChild(card);
     }
-    if (featured.featured) {
+    card.classList.add("stack-card");
+    if (item.featured) {
       const tag = document.createElement("span");
       tag.className = "rateup";
       tag.textContent = "RATE UP";
-      art.appendChild(tag);
+      card.appendChild(tag);
     }
+    return card;
+  }
+
+  function placeStack() {
+    const cards = [...$("banner-art").querySelectorAll(".stack-card")];
+    cards.forEach((c, i) => {
+      const depth = (i - bannerFront + cards.length) % cards.length; // 0 = front
+      c.style.setProperty("--depth", depth);
+      c.style.zIndex = cards.length - depth;
+      c.classList.toggle("front", depth === 0);
+    });
+    [...$("banner-dots").children].forEach((d, i) => d.classList.toggle("on", i === bannerFront));
+  }
+
+  function renderBannerArt() {
+    const items = stackItems();
+    const art = $("banner-art");
+    art.innerHTML = "";
+    bannerKey = ownedKey();
+    bannerFront = Math.min(bannerFront, items.length - 1);
+    items.forEach((item) => art.appendChild(bannerCard(item)));
+    $("banner-dots").innerHTML = items.length > 1 ? items.map(() => "<i></i>").join("") : "";
+    art.classList.toggle("stack", items.length > 1);
+    placeStack();
     $("rates").textContent =
       `5★ ${(B.rates[5] * 100).toFixed(1)}% · 4★ ${(B.rates[4] * 100).toFixed(1)}% · ` +
       `5★ guaranteed by pull ${B.pity.hard5} · 4★ every ${B.pity.hard4}`;
@@ -1075,6 +1101,22 @@
     save();
     render();
   };
+  // Tap the card stack: the front card flicks aside, then tucks in behind the others.
+  let flicking = false;
+  $("banner-art").addEventListener("click", () => {
+    const cards = [...$("banner-art").querySelectorAll(".stack-card")];
+    if (cards.length < 2 || flicking) return;
+    flicking = true;
+    const front = cards[bannerFront];
+    front.classList.add("flick");
+    setTimeout(() => {
+      bannerFront = (bannerFront + 1) % cards.length;
+      placeStack(); // the flicked card drops behind while it's off to the side
+      front.classList.remove("flick");
+      setTimeout(() => (flicking = false), 320);
+    }, 230);
+  });
+
   // Two-tap confirm inside the page (no confirm() pop-up: some in-app browsers
   // never show it and silently answer Cancel). The first tap arms it for 4s.
   const resetBtn = $("reset");

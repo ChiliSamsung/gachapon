@@ -57,6 +57,21 @@ main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
   box-shadow: 0 0 40px rgba(245, 185, 66, 0.25);
 }
 .banner-art .card { width: 100%; height: 100%; border-radius: 0; }
+/* Card stack: cards sit on top of each other; the ones behind peek out up and to the right */
+.banner-art.stack { overflow: visible; box-shadow: none; border-radius: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; user-select: none; }
+.banner-art .stack-card {
+  position: absolute; inset: 0; border-radius: 20px;
+  box-shadow: 0 0 40px rgba(245, 185, 66, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5);
+  transform: translate(calc(var(--depth, 0) * 8px), calc(var(--depth, 0) * -16px))
+             rotate(calc(var(--depth, 0) * 4deg)) scale(calc(1 - var(--depth, 0) * 0.06));
+  transition: transform 0.32s cubic-bezier(.3,.8,.3,1), filter 0.32s;
+}
+.banner-art .stack-card:not(.front) { filter: brightness(0.55); }
+.banner-art .stack-card.flick { transform: translate(-62%, 4%) rotate(-12deg) scale(0.96); transition-duration: 0.23s; }
+.banner-dots { display: flex; justify-content: center; gap: 6px; height: 8px; margin: -4px 0 8px; }
+.banner-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.25); transition: background 0.2s, width 0.2s; }
+.banner-dots i.on { background: var(--r5); width: 16px; border-radius: 3px; }
 /* Rate-up card: silhouette + black clouds so the featured character stays a mystery */
 .card.mystery img {
   filter: brightness(0) blur(1.5px) drop-shadow(0 0 3px var(--rc)) drop-shadow(0 0 22px var(--rc));
